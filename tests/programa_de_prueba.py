@@ -26,14 +26,18 @@ class Ventana(QWidget):
         apuntar("cierre")
         if AL_CERRAR == "pregunta":
             evento.ignore()
-            # El cuadro de Windows, como el Bloc de notas: Qt protege los suyos de otra manera.
-            ctypes.windll.user32.MessageBoxW(
-                int(self.winId()), "¿Guardar los cambios?", "Sin guardar", MB_YESNOCANCEL
-            )
-            apuntar("respuesta")
+            # Al salir de aquí: mientras tanto, Qt descartaría por su cuenta otro cierre.
+            QTimer.singleShot(0, self.preguntar)
         elif AL_CERRAR == "se esconde":
             evento.ignore()
             self.hide()
+
+    def preguntar(self):
+        # El cuadro de Windows, como el del Bloc de notas: a los suyos Qt también los protege.
+        ctypes.windll.user32.MessageBoxW(
+            int(self.winId()), "¿Guardar los cambios?", "Sin guardar", MB_YESNOCANCEL
+        )
+        apuntar("respuesta")
 
 
 app = QApplication([])
