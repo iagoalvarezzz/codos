@@ -22,6 +22,15 @@ from .estilo import texto, titular
 MARGEN = 24
 
 
+def ficha(nombre: str, accion: Callable[[], None], antes: str = "") -> QPushButton:
+    """Botón con un nombre que no es nuestro: se recorta si es largo y se respeta el «&»."""
+    pieza = boton("", accion, alto=38)
+    corto = pieza.fontMetrics().elidedText(nombre, Qt.TextElideMode.ElideRight, 280)
+    pieza.setText(antes + corto.replace("&", "&&"))  # Qt usa «&» para marcar atajos
+    pieza.setAccessibleName(nombre)
+    return pieza
+
+
 def etiqueta(contenido: str = "") -> QLabel:
     """Rótulo pequeño en mayúsculas encima de una cifra."""
     rotulo = QLabel(contenido.upper())

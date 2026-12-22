@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
 from ..control import Control
@@ -16,6 +16,7 @@ from .piezas import (
     cabecera,
     desplazable,
     etiqueta,
+    ficha,
     fila,
     frase,
     pagina,
@@ -193,11 +194,9 @@ class Programas(QWidget):
         self.zona_navegadores.setVisible(bool(otros) and not reglas.permitir)
 
     def _ficha(self, programa: Programa) -> QPushButton:
-        ficha = boton("", lambda: self._poner(programa), alto=38)
-        corto = ficha.fontMetrics().elidedText(programa.nombre, Qt.TextElideMode.ElideRight, 280)
-        ficha.setText(f"+ {corto.replace('&', '&&')}")
-        ficha.setAccessibleName(f"Añadir {programa.nombre}")
-        return ficha
+        pieza = ficha(programa.nombre, lambda: self._poner(programa), antes="+ ")
+        pieza.setAccessibleName(f"Añadir {programa.nombre}")
+        return pieza
 
     def _cambiar_modo(self, permitir: bool) -> None:
         self._control.solo_permitidos = permitir

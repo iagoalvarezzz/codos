@@ -51,6 +51,7 @@ def test_salir_exige_la_espera_y_la_frase(estricto):
     ventana.marcha.boton_terminar.click()
     assert estricto.pantalla is salida
     assert salida.contador.text() == "01:00"
+    assert ventana.focusWidget() is salida.campo  # se puede escribir sin pulsar nada
     salida.campo.setText(FRASE)
     estricto.segundos(59)
     assert not salida.boton_terminar.isEnabled()

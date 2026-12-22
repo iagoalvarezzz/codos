@@ -16,6 +16,7 @@ from .piezas import (
     boton,
     desplazable,
     etiqueta,
+    ficha,
     fila,
     frase,
     pagina,
@@ -188,21 +189,17 @@ class Inicio(QWidget):
         self._activar()
 
     def _ficha(self, nombre: str) -> QPushButton:
-        ficha = boton("", lambda: self._elegir(nombre), alto=38)
-        medida = ficha.fontMetrics()
-        corto = medida.elidedText(nombre, Qt.TextElideMode.ElideRight, 280)
-        ficha.setText(corto.replace("&", "&&"))  # Qt usa «&» para marcar atajos
-        ficha.setAccessibleName(nombre)
-        ficha.setCheckable(True)
-        ficha.setChecked(nombre == self._elegida)
-        ficha.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        ficha.customContextMenuRequested.connect(lambda p: self._menu(ficha, nombre, p))
-        return ficha
+        pieza = ficha(nombre, lambda: self._elegir(nombre))
+        pieza.setCheckable(True)
+        pieza.setChecked(nombre == self._elegida)
+        pieza.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        pieza.customContextMenuRequested.connect(lambda p: self._menu(pieza, nombre, p))
+        return pieza
 
-    def _menu(self, ficha: QPushButton, nombre: str, punto: QPoint) -> None:
+    def _menu(self, pieza: QPushButton, nombre: str, punto: QPoint) -> None:
         menu = QMenu(self)
         menu.addAction(f"Quitar {nombre.replace('&', '&&')}", lambda: self.quitar(nombre))
-        menu.popup(ficha.mapToGlobal(punto))
+        menu.popup(pieza.mapToGlobal(punto))
 
     def quitar(self, nombre: str) -> None:
         self._control.quitar_asignatura(nombre)
@@ -217,8 +214,8 @@ class Inicio(QWidget):
         self.nueva.clear()
         self.nueva.hide()
         for i in range(self.fichas.count()):
-            ficha = self.fichas.itemAt(i).widget()
-            ficha.setChecked(ficha.accessibleName() == nombre)
+            pieza = self.fichas.itemAt(i).widget()
+            pieza.setChecked(pieza.accessibleName() == nombre)
         self._usar_sus_ajustes()
         self._activar()
 

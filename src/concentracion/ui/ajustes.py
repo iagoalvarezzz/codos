@@ -16,6 +16,7 @@ from .piezas import (
     cabecera,
     desplazable,
     etiqueta,
+    ficha,
     fila,
     frase,
     pagina,
@@ -201,11 +202,10 @@ class Ajustes(QWidget):
         self._sin_perfil = [a for a in control.asignaturas() if a not in perfiles]
         self.para.vaciar()
         for nombre in ("", *perfiles):
-            ficha = boton("", lambda n=nombre: self._elegir_perfil(n), alto=38)
-            ficha.setText((nombre or "General").replace("&", "&&"))
-            ficha.setCheckable(True)
-            ficha.setChecked(nombre == control.perfil)
-            self.para.addWidget(ficha)
+            pieza = ficha(nombre or "General", lambda n=nombre: self._elegir_perfil(n))
+            pieza.setCheckable(True)
+            pieza.setChecked(nombre == control.perfil)
+            self.para.addWidget(pieza)
         if self._sin_perfil:
             self.otra = boton("+", self._ofrecer, alto=38)
             self.otra.setAccessibleName("Nuevo perfil")

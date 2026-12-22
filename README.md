@@ -59,6 +59,8 @@ En el descanso puedes abrirlos. La lista tampoco se cambia con una sesión en ma
 
 En **Ajustes**, junto a **General**, pulsa **+** y elige la asignatura. Desde entonces tiene sus propias duraciones, webs y programas, y se usan al elegirla en el inicio. Las demás siguen con los generales. La opción aparece cuando tienes al menos dos asignaturas.
 
+El objetivo semanal, el modo estricto y **Abrir con Windows** valen para todas: se cambian con **General** elegido.
+
 ### Modo estricto
 
 <p>

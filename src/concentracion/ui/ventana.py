@@ -190,6 +190,7 @@ class Ventana(QMainWindow):
         elif self.pantallas.currentWidget() is not self.salida:
             self.salida.mostrar()
             self._ir(self.salida)
+            self.salida.campo.setFocus()
 
     def _pintar_salida(self) -> None:
         if self.pantallas.currentWidget() is not self.salida:

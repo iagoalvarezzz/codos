@@ -205,6 +205,10 @@ def test_los_ajustes_caben_a_lo_ancho(con_perfil, qtbot, todo):
     ventana, ajustes = con_perfil.ventana, con_perfil.ventana.ajustes
     ventana.resize(ventana.minimumSize())
     ventana.abrir_ajustes()
+    largo = "Fundamentos de instrumentación electrónica y sus aplicaciones"
+    con_perfil.control.nueva_asignatura(largo)
+    ajustes.crear_perfil(largo)
+    ajustes._elegir_perfil("")
     for estricto in (False, True):
         con_perfil.control.estricto = estricto
         ajustes._pintar()
