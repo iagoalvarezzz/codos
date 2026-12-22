@@ -9,10 +9,13 @@ import sys
 import winreg
 from ctypes import wintypes
 from datetime import timedelta
+from pathlib import Path
 
 from PySide6.QtWidgets import QWidget
 
-from .base import Sistema
+from ..edge import PUENTE
+from ..edge.instalar import copiar_extension, escribir_manifiesto
+from .base import Sistema, carpeta_datos
 
 WM_POWERBROADCAST = 0x0218
 PBT_APMSUSPEND = 0x0004
@@ -31,6 +34,7 @@ ASFW_ANY = 0xFFFFFFFF
 TITULO = "Concentracion.Receptor"
 CLAVE_ARRANQUE = r"Software\Microsoft\Windows\CurrentVersion\Run"
 NOMBRE_ARRANQUE = "Concentracion"
+CLAVE_PUENTE = rf"Software\Microsoft\Edge\NativeMessagingHosts\{PUENTE}"
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -109,8 +113,8 @@ class SistemaWindows(Sistema):
 
     def __init__(self) -> None:
         super().__init__()
-        # Solo el ejecutable tiene una ruta estable que arrancar con Windows.
-        self.hay_arranque = bool(getattr(sys, "frozen", False))
+        # Windows y Edge necesitan un programa que lanzar: solo sirve el ejecutable.
+        self.hay_arranque = self.hay_edge = bool(getattr(sys, "frozen", False))
         self._receptor = _Receptor(self)
         self._atajos: list[str] = []
         self._despierto = False
@@ -200,6 +204,16 @@ class SistemaWindows(Sistema):
                 winreg.SetValueEx(clave, NOMBRE_ARRANQUE, 0, winreg.REG_SZ, orden)
             elif self.arranca_con_windows():
                 winreg.DeleteValue(clave, NOMBRE_ARRANQUE)
+
+    # Edge
+
+    def conectar_edge(self) -> Path:
+        carpeta = carpeta_datos()
+        extension = copiar_extension(carpeta)
+        manifiesto = escribir_manifiesto(carpeta, Path(sys.executable))
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, CLAVE_PUENTE) as clave:
+            winreg.SetValueEx(clave, "", 0, winreg.REG_SZ, str(manifiesto))
+        return extension
 
 
 def avisar_a_la_abierta() -> bool:

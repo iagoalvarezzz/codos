@@ -1,0 +1,65 @@
+@font-face {
+  font-family: "Unbounded";
+  src: url("unbounded_black.ttf");
+  font-weight: 900;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("inter_medium.ttf");
+  font-weight: 500;
+}
+
+:root {
+  --fondo: #0d0d0d;
+  --tinta: #ffe500;
+}
+
+body.libre {
+  --fondo: #ffe500;
+  --tinta: #0d0d0d;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  display: grid;
+  align-items: center;
+  padding: clamp(24px, 8vw, 120px);
+  background: var(--fondo);
+  color: var(--tinta);
+  font: 500 18px/1.5 "Inter", sans-serif;
+}
+
+#rotulo {
+  font: 900 14px/1 "Unbounded", sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 18px 0 22px;
+  font: 900 clamp(36px, 8vw, 112px) / 1 "Unbounded", sans-serif;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+button {
+  margin-top: 32px;
+  padding: 20px 34px;
+  border: 0;
+  border-radius: 40px;
+  background: var(--tinta);
+  color: var(--fondo);
+  font: 900 15px/1 "Unbounded", sans-serif;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 4px;
+}

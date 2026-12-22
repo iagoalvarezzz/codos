@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from ..control import Control
 from ..datos.almacen import Resultado, SesionInterrumpida
 from ..dominio.motor import Estado
+from ..edge.servidor import ServidorEdge
 from ..sistema.base import Sistema
 from .ajustes import Ajustes
 from .cierre import Cierre
@@ -27,6 +28,7 @@ from .marcha import PRINCIPAL, Marcha
 from .mini import Mini
 from .notas import NotaRapida
 from .textos import hora
+from .webs import Webs
 
 # Un tiempo extra más largo que esto parece un olvido: se deja que Windows suspenda el PC.
 DESPIERTO_EN_EXTRA = timedelta(hours=2)
@@ -40,10 +42,12 @@ class Ventana(QMainWindow):
         control: Control,
         interrumpidas: list[SesionInterrumpida] = (),
         sistema: Sistema | None = None,
+        edge: ServidorEdge | None = None,
     ) -> None:
         super().__init__()
         self.control = control
         self.sistema = sistema or Sistema()
+        self.edge = edge or ServidorEdge(control.ahora)
         self.setWindowTitle("Concentración")
         self._iconos = {n: QIcon(str(RECURSOS / f"icono{n}.png")) for n in ("", "_estudio")}
         self.setWindowIcon(self._iconos[""])
@@ -51,13 +55,21 @@ class Ventana(QMainWindow):
         self.setMinimumSize(380, 640)
         self.resize(440, 720)
 
-        self.inicio = Inicio(control)
-        self.marcha = Marcha(control)
+        self.inicio = Inicio(control, self.edge)
+        self.marcha = Marcha(control, self.edge)
         self.cierre = Cierre(control)
         self.diario = Diario(control)
         self.ajustes = Ajustes(control, self.sistema)
+        self.webs = Webs(control, self.sistema, self.edge)
         self.pantallas = QStackedWidget()
-        for pantalla in (self.inicio, self.marcha, self.cierre, self.diario, self.ajustes):
+        for pantalla in (
+            self.inicio,
+            self.marcha,
+            self.cierre,
+            self.diario,
+            self.ajustes,
+            self.webs,
+        ):
             self.pantallas.addWidget(pantalla)
         self.setCentralWidget(self.pantallas)
         self.nota = NotaRapida(control, self.sistema)
@@ -72,10 +84,14 @@ class Ventana(QMainWindow):
 
         self.inicio.empezar.connect(self.empezar)
         self.inicio.diario.connect(self.abrir_diario)
-        self.inicio.ajustes.connect(lambda: self._ir(self.ajustes))
+        self.inicio.ajustes.connect(self.abrir_ajustes)
         self.diario.volver.connect(self.volver)
         self.ajustes.volver.connect(self.volver)
         self.ajustes.atajos_cambiados.connect(self._registrar_atajos)
+        self.ajustes.webs.connect(self.abrir_webs)
+        self.webs.volver.connect(self.abrir_ajustes)
+        self.edge.intento.connect(self.control.registrar_intento)
+        self.edge.cambiado.connect(self._edge_cambia)
         self.marcha.terminar.connect(self.terminar)
         self.marcha.avisado.connect(self._avisar)
         self.marcha.pintada.connect(self._sincronizar)
@@ -135,6 +151,19 @@ class Ventana(QMainWindow):
     def abrir_diario(self) -> None:
         self.diario.mostrar()
         self._ir(self.diario)
+
+    def abrir_ajustes(self) -> None:
+        self.ajustes.mostrar()
+        self._ir(self.ajustes)
+
+    def abrir_webs(self) -> None:
+        self.webs.mostrar()
+        self._ir(self.webs)
+
+    def _edge_cambia(self) -> None:
+        self.webs.pintar_conexion()
+        self.inicio.pintar_webs()
+        self.marcha.pintar_webs()
 
     def empezar(self, asignatura: str, objetivo: str) -> None:
         self.control.iniciar(asignatura, objetivo, self.control.previsto)
@@ -212,6 +241,7 @@ class Ventana(QMainWindow):
         else:
             despierto = estado in (Estado.BLOQUE, Estado.DESCANSO)
         self.sistema.mantener_despierto(despierto)
+        self.edge.poner(self.control.bloqueo())
 
     def _avisar(self) -> None:
         QApplication.beep()
@@ -270,6 +300,7 @@ class Ventana(QMainWindow):
             self.control.archivar(timedelta(0), None)
         elif self.control.en_marcha:
             self.control.archivar(self.cierre.recorte, None, self.cierre.descontadas)
+        self.edge.cerrar()
         self.sistema.mantener_despierto(False)
         self.sistema.poner_atajos({})
         for pieza in (self.mini, self.nota, self.bandeja):

@@ -1,11 +1,13 @@
 """Diario: la semana de un vistazo y cada día al tocarlo."""
 
+from collections import Counter
 from datetime import date, timedelta
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..control import Control
+from ..dominio.bloqueo import mostrar_web
 from .piezas import (
     Barras,
     Cifra,
@@ -29,6 +31,7 @@ class Diario(QWidget):
         self._control = control
         self._dias: list[date] = []
         self._semana: dict[date, dict[str, timedelta]] = {}
+        self._intentos: dict[date, Counter[str]] = {}
         self.titulo = etiqueta()
         self.semanas = Pasos([0], 0, ("‹", "›"), ("Semana anterior", "Semana siguiente"))
         self.semanas.cambiado.connect(lambda _: self._leer())
@@ -58,6 +61,7 @@ class Diario(QWidget):
 
     def _leer(self) -> None:
         self._dias, self._semana = self._control.semana(-self.semanas.valor)
+        self._intentos = self._control.intentos_semana(-self.semanas.valor)
         hoy = self._control.hoy()
         totales = [sum(self._semana.get(d, {}).values(), timedelta(0)) for d in self._dias]
         self.barras.poner(
@@ -79,6 +83,13 @@ class Diario(QWidget):
         orden = sorted(suma.items(), key=lambda par: (-par[1], par[0].casefold()))
         return [(nombre, largo(tiempo)) for nombre, tiempo in orden]
 
+    def intentos(self) -> list[tuple[str, str]]:
+        """Webs que se han intentado abrir en lo elegido, de más a menos veces."""
+        elegido = self.barras.seleccion
+        dias = self._dias if elegido is None else [self._dias[elegido]]
+        suma = sum((self._intentos.get(dia, Counter()) for dia in dias), Counter())
+        return [(mostrar_web(web), str(veces)) for web, veces in suma.most_common()]
+
     def _pintar(self, elegido: int | None) -> None:
         dias = self._dias if elegido is None else [self._dias[elegido]]
         total = sum((t for d in dias for t in self._semana.get(d, {}).values()), timedelta(0))
@@ -93,15 +104,23 @@ class Diario(QWidget):
         caja.setContentsMargins(0, 0, 0, 0)
         caja.setSpacing(12)
         lineas = self.lineas()
-        for nombre, tiempo in lineas:
-            valor = frase(tiempo)
-            valor.setWordWrap(False)
-            linea = fila(frase(nombre), valor)
-            linea.setStretch(0, 1)
-            caja.addLayout(linea)
+        self._pintar_lineas(caja, lineas)
         if not lineas:
             actual = self.semanas.valor == 0 and elegido is None
             vacio = "Aquí aparecerá lo que estudies." if actual else "Sin estudio."
             caja.addWidget(parrafo(vacio))
+        if intentos := self.intentos():
+            caja.addSpacing(14)
+            caja.addWidget(etiqueta("Intentos bloqueados"))
+            self._pintar_lineas(caja, intentos)
         caja.addStretch(1)
         self._zona.setWidget(lista)
+
+    @staticmethod
+    def _pintar_lineas(caja: QVBoxLayout, lineas: list[tuple[str, str]]) -> None:
+        for nombre, dato in lineas:
+            valor = frase(dato)
+            valor.setWordWrap(False)
+            linea = fila(frase(nombre), valor)
+            linea.setStretch(0, 1)
+            caja.addLayout(linea)

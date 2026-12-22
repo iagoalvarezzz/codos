@@ -2,7 +2,9 @@
 
 import sys
 
-from .base import Sistema
+from .base import Sistema, carpeta_datos
+
+__all__ = ["avisar_a_la_abierta", "carpeta_datos", "crear_sistema"]
 
 
 def crear_sistema() -> Sistema:

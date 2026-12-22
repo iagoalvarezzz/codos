@@ -1,8 +1,14 @@
 """Interfaz con el sistema operativo. Esta versión no hace nada."""
 
 from datetime import timedelta
+from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QStandardPaths, Signal
+
+
+def carpeta_datos() -> Path:
+    ubicacion = QStandardPaths.StandardLocation.AppLocalDataLocation
+    return Path(QStandardPaths.writableLocation(ubicacion))
 
 
 class Sistema(QObject):
@@ -13,6 +19,7 @@ class Sistema(QObject):
 
     hay_atajos = False
     hay_arranque = False
+    hay_edge = False
 
     def sin_entrada(self) -> timedelta | None:
         """Tiempo desde la última pulsación o movimiento. None si no se puede saber."""
@@ -43,3 +50,7 @@ class Sistema(QObject):
 
     def poner_arranque(self, activo: bool) -> None:
         pass
+
+    def conectar_edge(self) -> Path:
+        """Deja lista la conexión con Edge y devuelve la carpeta de la extensión."""
+        return Path()

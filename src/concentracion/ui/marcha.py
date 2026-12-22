@@ -8,10 +8,12 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 from ..control import Control
 from ..dominio.motor import Aviso, Estado
 from ..dominio.plan import duracion_bloque, duracion_descanso
+from ..edge.servidor import ServidorEdge
 from .estilo import AMARILLO, TINTA, hoja
 from .notas import Notas
 from .piezas import Cifra, boton, etiqueta, fila, frase, pagina, parrafo
 from .textos import hora, largo, reloj
+from .webs import estado_webs
 
 ROTULOS = {
     Estado.EXTRA: "Tiempo extra",
@@ -33,9 +35,10 @@ class Marcha(QWidget):
     terminar = Signal()
     nota = Signal()
 
-    def __init__(self, control: Control) -> None:
+    def __init__(self, control: Control, edge: ServidorEdge) -> None:
         super().__init__()
         self._control = control
+        self._edge = edge
         self._suspendido = False
         self._negro: bool | None = None
         self._estado_pintado: Estado | None = None
@@ -47,6 +50,7 @@ class Marcha(QWidget):
         self.contador = Cifra(maximo=120)
         self.detalle = frase()
         self.progreso = parrafo()
+        self.webs = parrafo()
         self.notas = Notas(control)
         self.principal = boton("", self.hacer_principal, macizo=True, alto=64)
         for pieza in (self.principal, self.notas):  # al esconderse dejan su hueco
@@ -70,6 +74,7 @@ class Marcha(QWidget):
         caja.addWidget(self.detalle)
         caja.addSpacing(6)
         caja.addWidget(self.progreso)
+        caja.addWidget(self.webs)
         caja.addSpacing(20)
         caja.addWidget(self.notas, 3)
         caja.addSpacing(12)
@@ -85,6 +90,7 @@ class Marcha(QWidget):
         self._estado_pintado = None
         self.asignatura.setText(self._control.asignatura)
         self.objetivo.setText(self._control.objetivo)
+        self.webs.setVisible(bool(self._control.webs))
         self._pintar()
 
     def latido(self) -> None:
@@ -170,7 +176,12 @@ class Marcha(QWidget):
             )
         self.principal.setVisible(estado in PRINCIPAL)
         self.pausar.setVisible(estado not in (Estado.PAUSA, Estado.ENTRE_BLOQUES))
+        self.pintar_webs()
         self.pintada.emit()
+
+    def pintar_webs(self) -> None:
+        bloqueadas = len(self._control.bloqueo().webs)
+        self.webs.setText(estado_webs(bloqueadas, self._edge))
 
     def _tema(self, negro: bool) -> None:
         if negro != self._negro:

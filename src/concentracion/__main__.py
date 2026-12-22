@@ -1,16 +1,19 @@
 """Arranque de la aplicación."""
 
 import sys
-from pathlib import Path
+from contextlib import suppress
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QStandardPaths, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .control import Control
 from .datos.almacen import Almacen
 from .datos.esquema import EsquemaMasNuevo
 from .dominio.reloj import RelojSistema
-from .sistema import avisar_a_la_abierta, crear_sistema
+from .edge import canal
+from .edge.instalar import version
+from .edge.servidor import ServidorEdge
+from .sistema import avisar_a_la_abierta, carpeta_datos, crear_sistema
 from .ui.estilo import cargar_fuentes, texto
 from .ui.ventana import Ventana
 
@@ -26,8 +29,7 @@ def main() -> int:
     if traductor.load(QLocale(QLocale.Language.Spanish), "qtbase", "_", ruta_qt):
         app.installTranslator(traductor)
 
-    ubicacion = QStandardPaths.StandardLocation.AppLocalDataLocation
-    carpeta = Path(QStandardPaths.writableLocation(ubicacion))
+    carpeta = carpeta_datos()
     carpeta.mkdir(parents=True, exist_ok=True)
     cerrojo = QLockFile(str(carpeta / "concentracion.lock"))
     cerrojo.setStaleLockTime(0)
@@ -47,7 +49,12 @@ def main() -> int:
         return 1
     sistema = crear_sistema()
     control = Control(almacen, RelojSistema(), sistema.sin_entrada)
-    ventana = Ventana(control, almacen.cerrar_interrumpidas(), sistema)
+    if sistema.hay_edge and control.preferencia("edge"):
+        # Por si esta versión trae otra extensión o está en otra carpeta.
+        with suppress(OSError):
+            sistema.conectar_edge()
+    edge = ServidorEdge(control.ahora, canal(), version())
+    ventana = Ventana(control, almacen.cerrar_interrumpidas(), sistema, edge)
     # Cerrar la ventana no siempre es salir: con una sesión en marcha sigue en la bandeja.
     app.setQuitOnLastWindowClosed(False)
     ventana.salir.connect(app.quit)

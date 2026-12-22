@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
 from ..control import Control
 from ..datos.almacen import Resultado
+from ..dominio.bloqueo import mostrar_web
 from ..dominio.inactividad import Ausencia
 from .notas import Notas
 from .piezas import Cifra, Pasos, boton, etiqueta, fila, frase, pagina, parrafo
@@ -24,6 +25,7 @@ class Cierre(QWidget):
         self.ausencias: list[tuple[Ausencia, timedelta, QPushButton]] = []
         self.notas = Notas(control)
         self.total = Cifra(maximo=68)
+        self.intentos = parrafo()
         self.descuento = frase()
         self.pregunta = frase(px=18)
         self.boton_guardar = boton("Guardar", lambda: self.guardar.emit(None), macizo=True, alto=64)
@@ -40,6 +42,8 @@ class Cierre(QWidget):
         caja.addWidget(etiqueta("Has estudiado"))
         caja.addSpacing(12)
         caja.addWidget(self.total)
+        caja.addSpacing(8)
+        caja.addWidget(self.intentos)
         caja.addSpacing(28)
         self._ratos = QVBoxLayout()
         self._ratos.setSpacing(12)
@@ -66,6 +70,11 @@ class Cierre(QWidget):
         self._total = self._control.terminar()
         objetivo = self._control.objetivo
         self.pasos.poner(0)
+        intentos = self._control.intentos_sesion().most_common()
+        self.intentos.setText(
+            "Intentos bloqueados: " + " · ".join(f"{mostrar_web(w)} {n}" for w, n in intentos)
+        )
+        self.intentos.setVisible(bool(intentos))
         self._pintar_ausencias()
         self.notas.mostrar()
         self.pregunta.setText(f"¿Has hecho «{objetivo}»?")

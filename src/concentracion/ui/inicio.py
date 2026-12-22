@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QLineEdit, QMenu, QPushButton, QVBoxLayout, QWidge
 
 from ..control import Control
 from ..dominio.plan import Paso, TipoPaso, planificar
+from ..edge.servidor import ServidorEdge
 from .estilo import texto
 from .piezas import (
     CifraEscrita,
@@ -21,6 +22,7 @@ from .piezas import (
     parrafo,
 )
 from .textos import hora, largo, leer_minutos
+from .webs import estado_webs
 
 MEDIA_HORA = 30
 MAXIMO = 12 * 60
@@ -32,9 +34,10 @@ class Inicio(QWidget):
     diario = Signal()
     ajustes = Signal()
 
-    def __init__(self, control: Control) -> None:
+    def __init__(self, control: Control, edge: ServidorEdge) -> None:
         super().__init__()
         self._control = control
+        self._edge = edge
         self._elegida = ""
 
         self.aviso = parrafo()
@@ -53,6 +56,7 @@ class Inicio(QWidget):
         self.horas.returnPressed.connect(self.setFocus)
         self.previsto = frase()
         self.descansos = parrafo()
+        self.webs = parrafo()
         self.fichas = Flujo()
         self.nueva = QLineEdit(placeholderText="Escribe una asignatura")
         self.nueva.setFont(texto())
@@ -78,6 +82,7 @@ class Inicio(QWidget):
         arriba.addWidget(self.previsto)
         arriba.addSpacing(4)
         arriba.addWidget(self.descansos)
+        arriba.addWidget(self.webs)
         arriba.addSpacing(28)
         arriba.addWidget(etiqueta("Asignatura"))
         arriba.addSpacing(12)
@@ -106,9 +111,14 @@ class Inicio(QWidget):
             self._elegida = next(iter(nombres), "")
         self._pintar_fichas()
         self.poner_minutos(self._minutos)
+        self.pintar_webs()
         _, semana = self._control.semana()
         hoy = sum(semana.get(self._control.hoy(), {}).values(), timedelta(0))
         self.boton_diario.setText(f"Diario · hoy {largo(hoy)}" if hoy else "Diario")
+
+    def pintar_webs(self) -> None:
+        self.webs.setText(estado_webs(len(self._control.webs), self._edge))
+        self.webs.setVisible(bool(self.webs.text()))
 
     # Tiempo
 

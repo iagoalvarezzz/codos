@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "concentracion"
-version = "0.1.0"
+version = "0.2.0"
 description = "Temporizador de concentración para Windows, local y sin cuentas"
 requires-python = ">=3.13"
 dependencies = ["PySide6-Essentials>=6.9"]
 
 [project.optional-dependencies]
-dev = ["pytest>=9", "pytest-qt>=4.4", "hypothesis>=6", "ruff>=0.8", "tzdata", "pyinstaller>=6.22"]
+dev = ["pytest>=9", "pytest-qt>=4.4", "hypothesis>=6", "ruff>=0.8", "tzdata", "pyinstaller>=6.22", "playwright>=1.55"]
 
 [project.gui-scripts]
 concentracion = "concentracion.__main__:main"
@@ -20,6 +20,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "concentracion.ui" = ["recursos/*"]
+"concentracion.edge" = ["extension/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
