@@ -154,6 +154,13 @@ class Almacen:
         )
         return [(nombre, self._leer_tramo(*resto)) for nombre, *resto in filas]
 
+    def primer_estudio(self) -> datetime | None:
+        """Cuándo empieza el registro, para saber hasta dónde se puede retroceder."""
+        fila = self._con.execute(
+            "SELECT MIN(inicio) FROM tramo WHERE tipo IN ('bloque', 'extra')"
+        ).fetchone()
+        return None if fila[0] is None else _a_fecha(fila[0])
+
     # Ajustes
 
     def ajuste(self, clave: str) -> str | None:

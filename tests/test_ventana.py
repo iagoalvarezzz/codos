@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from PySide6.QtCore import Qt
@@ -12,7 +12,7 @@ from concentracion.dominio.plan import Config
 from concentracion.dominio.reloj import RelojSimulado
 from concentracion.dominio.tramos import total_estudio
 from concentracion.ui.estilo import AMARILLO, TINTA, cargar_fuentes
-from concentracion.ui.textos import dia_corto, largo, reloj
+from concentracion.ui.textos import dia_corto, largo, leer_minutos, reloj, semana_corta
 from concentracion.ui.ventana import Ventana
 
 
@@ -40,6 +40,10 @@ class Banco:
         inicio = self.ventana.inicio
         inicio.pasos.poner(minutos)
         inicio.pasos.cambiado.emit(minutos)
+
+    def escribir(self, qtbot, tiempo):
+        self.ventana.inicio.horas.selectAll()
+        qtbot.keyClicks(self.ventana.inicio.horas, tiempo)
 
     def asignatura(self, nombre):
         self.ventana.inicio._escribir()
@@ -214,11 +218,55 @@ def test_el_plan_se_ve_antes_de_empezar(banco):
     inicio = banco.ventana.inicio
     banco.horas(240)
     # 10 bloques, 7 descansos de 5 y 2 de 15: 305 min desde las 12:00 UTC.
-    assert inicio.previsto.text().startswith("10 bloques · terminas a las ")
     fin = (datetime(2027, 1, 13, 12, 0, tzinfo=UTC) + m(305)).astimezone()
-    assert inicio.previsto.text().endswith(f"{fin:%H:%M}")
+    assert inicio.previsto.text() == f"Terminas a las {fin:%H:%M}"
+    assert inicio.descansos.text() == "10 bloques · 9 descansos, 1 h 5 min en total"
     banco.horas(0)
     assert inicio.horas.text() == "Libre"
+
+
+def test_escribir_el_tiempo_a_mano(banco, qtbot):
+    inicio = banco.ventana.inicio
+    banco.asignatura("Física")
+    inicio._crear()
+    inicio.horas.setFocus()
+    qtbot.wait(5)
+    qtbot.keyClicks(inicio.horas, "47")
+    # Se ve el reparto antes de confirmar: 25 + 5 de descanso + 22.
+    assert inicio.descansos.text() == "2 bloques · 1 descanso de 5 min"
+    assert inicio.previsto.text().endswith(":52")
+    qtbot.keyClick(inicio.horas, Qt.Key.Key_Return)
+    assert inicio.horas.text() == "47 min"
+    inicio.pasos.mas.click()
+    assert inicio.horas.text() == "1 h"
+    banco.escribir(qtbot, "47mins")
+    inicio.pasos.menos.click()
+    assert inicio.horas.text() == "30 min"
+    banco.escribir(qtbot, "47")
+    inicio.boton_empezar.click()
+    banco.ventana.temporizador.stop()
+    marcha = banco.ventana.marcha
+    assert marcha.progreso.text().startswith("Llevas 0 min de 47 min")
+    banco.pasar(m(25))
+    marcha.principal.click()
+    banco.pasar(m(5))
+    assert marcha.contador.text() == "22:00"
+
+
+def test_un_tiempo_que_no_se_entiende_no_se_usa(banco, qtbot):
+    inicio = banco.ventana.inicio
+    banco.asignatura("Física")
+    inicio._crear()
+    banco.horas(90)
+    banco.escribir(qtbot, "abc")
+    assert inicio.previsto.text() == "Escribe 47, 1:30 o 2 h"
+    assert not inicio.boton_empezar.isEnabled()
+    qtbot.keyClick(inicio.horas, Qt.Key.Key_Return)
+    assert inicio.horas.text() == "1 h 30 min"
+    assert inicio.boton_empezar.isEnabled()
+    banco.escribir(qtbot, "99 h")
+    qtbot.keyClick(inicio.horas, Qt.Key.Key_Return)
+    assert inicio.horas.text() == "12 h"
 
 
 def test_quitar_una_asignatura_conserva_lo_estudiado(banco):
@@ -272,6 +320,34 @@ def test_el_diario_filtra_por_dia(banco, qtbot):
     assert diario.titulo.text() == "ESTA SEMANA"
 
 
+def test_el_diario_enseña_semanas_anteriores(banco):
+    # Miércoles 13, semana vacía en medio y miércoles 27 de enero.
+    banco.empezar("Física")
+    banco.pasar(m(20))
+    banco.terminar_y_guardar()
+    banco.reloj.avanzar(timedelta(days=14))
+    banco.empezar("Química")
+    banco.pasar(m(15))
+    banco.terminar_y_guardar()
+    banco.ventana.abrir_diario()
+    diario = banco.ventana.diario
+    assert (diario.titulo.text(), diario.total.text()) == ("ESTA SEMANA", "15 min")
+    assert not diario.semanas.mas.isEnabled()
+    diario.semanas.menos.click()
+    assert (diario.titulo.text(), diario.total.text()) == ("SEMANA PASADA", "0 min")
+    assert diario.lineas() == []
+    diario.semanas.menos.click()
+    assert (diario.titulo.text(), diario.total.text()) == ("11 A 17 ENE", "20 min")
+    assert diario.lineas() == [("Física", "20 min")]
+    diario.barras.elegir(2)
+    assert diario.titulo.text() == "MIÉRCOLES 13 ENE"
+    # No hay nada antes, así que no se puede retroceder más.
+    assert not diario.semanas.menos.isEnabled()
+    banco.ventana.volver()
+    banco.ventana.abrir_diario()
+    assert diario.titulo.text() == "ESTA SEMANA"
+
+
 def test_los_ajustes_se_guardan_al_tocarlos_y_no_cambian_en_marcha(banco):
     ajustes = banco.ventana.ajustes
     for _ in range(5):
@@ -293,6 +369,11 @@ def test_el_descanso_largo_cuenta_bloques_de_sesiones_del_mismo_dia(banco):
     banco.empezar("Química")
     banco.pasar(m(25))
     assert banco.ventana.marcha.principal.text() == "Descansar 15 min"
+    # Tras una parada de 15 minutos entre sesiones la cuenta empieza de cero.
+    banco.terminar_y_guardar()
+    banco.reloj.avanzar(m(15))
+    banco.horas(47)
+    assert banco.ventana.inicio.descansos.text() == "2 bloques · 1 descanso de 5 min"
 
 
 def test_con_muchas_asignaturas_se_puede_empezar_igual(banco, qtbot):
@@ -315,4 +396,26 @@ def test_textos():
     assert reloj(timedelta(seconds=59.2)) == "00:59"
     assert reloj(m(62)) == "1:02:00"
     assert [largo(m(x)) for x in (0, 45, 60, 135)] == ["0 min", "45 min", "1 h", "2 h 15 min"]
-    assert dia_corto(datetime(2027, 1, 16).date()) == "Sábado 16 ene"
+    assert dia_corto(date(2027, 1, 16)) == "Sábado 16 ene"
+
+
+@pytest.mark.parametrize(
+    ("escrito", "minutos"),
+    [
+        ("47", 47), ("47 min", 47), ("47mins", 47), (" 90 Minutos ", 90), ("1:30", 90),
+        ("0:05", 5), ("1h30", 90), ("1 h 30 min", 90), ("1,5 h", 90), ("2h", 120),
+        ("1 hora 5", 65), ("0", 0), ("Libre", 0),
+        ("", None), ("abc", None), ("1:75", None), ("-5", None), ("4 7", None), ("h", None),
+    ],
+)  # fmt: skip
+def test_leer_minutos(escrito, minutos):
+    assert leer_minutos(escrito) == minutos
+
+
+def test_nombre_de_la_semana():
+    hoy = date(2027, 1, 13)
+    lunes = date(2027, 1, 11)
+    nombres = [semana_corta(lunes - timedelta(weeks=n), hoy) for n in (0, 1, 2, 3, 52)]
+    assert nombres == [
+        "Esta semana", "Semana pasada", "28 dic a 3 ene", "21 a 27 dic", "12 a 18 ene 2026",
+    ]  # fmt: skip

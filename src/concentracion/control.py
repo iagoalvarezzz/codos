@@ -1,7 +1,7 @@
 """Une el motor con el almacén. No sabe nada de la interfaz."""
 
 from contextlib import suppress
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from .ajustes import guardar_config, leer_config
 from .datos.almacen import Almacen, Resultado
@@ -24,7 +24,7 @@ class Control:
         self.objetivo = ""
         self._sesion_id = 0
         self._guardado: tuple[Estado, timedelta] | None = None
-        self._ciclo: tuple[date, int] | None = None
+        self._ciclo: tuple[datetime, int] | None = None
 
     @property
     def en_marcha(self) -> bool:
@@ -61,10 +61,16 @@ class Control:
         self._almacen.guardar_ajustes({"previsto_min": str(minutos)})
 
     def ciclo_inicial(self) -> int:
-        """Bloques que ya cuentan para el descanso largo, si son de hoy."""
-        if self._ciclo and self._ciclo[0] == dia_de(self.ahora().utc):
-            return self._ciclo[1]
-        return 0
+        """Bloques de la sesión anterior que ya cuentan para el descanso largo.
+
+        Si desde entonces ha pasado lo que dura ese descanso, ya se ha descansado.
+        """
+        if self._ciclo is None:
+            return 0
+        fin, bloques = self._ciclo
+        ahora = self.ahora().utc
+        seguido = ahora - fin < self.config.descanso_largo and dia_de(ahora) == dia_de(fin)
+        return bloques if seguido else 0
 
     def iniciar(self, asignatura: str, objetivo: str, previsto: timedelta | None) -> None:
         if self.en_marcha:
@@ -109,13 +115,23 @@ class Control:
         tramos = descartar_final(self.motor.tramos, recorte)
         fin = self.ahora().utc
         self._almacen.cerrar_sesion(self._sesion_id, tramos, fin, resultado)
-        self._ciclo = (dia_de(fin), self.motor.ciclo)
+        self._ciclo = (fin, self.motor.ciclo)
         self.motor = None
 
-    def semana(self) -> tuple[list[date], dict[date, dict[str, timedelta]]]:
-        """Los siete días de esta semana, de lunes a domingo, y su estudio."""
-        hoy = dia_de(self.ahora().utc)
-        lunes = hoy - timedelta(days=hoy.weekday())
+    def _lunes(self, momento: datetime) -> date:
+        dia = dia_de(momento)
+        return dia - timedelta(days=dia.weekday())
+
+    def semanas_anteriores(self) -> int:
+        """Cuántas semanas atrás empieza el registro."""
+        primero = self._almacen.primer_estudio()
+        if primero is None:
+            return 0
+        return max((self._lunes(self.ahora().utc) - self._lunes(primero)).days // 7, 0)
+
+    def semana(self, atras: int = 0) -> tuple[list[date], dict[date, dict[str, timedelta]]]:
+        """Los siete días de una semana, de lunes a domingo, y su estudio. 0 es la actual."""
+        lunes = self._lunes(self.ahora().utc) - timedelta(weeks=atras)
         dias = [lunes + timedelta(days=i) for i in range(7)]
         desde, hasta = inicio_del_dia(lunes), inicio_del_dia(lunes + timedelta(days=7))
         tramos: list[tuple[str, Tramo]] = self._almacen.tramos_entre(desde, hasta)

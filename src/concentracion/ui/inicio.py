@@ -6,12 +6,13 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QLineEdit, QMenu, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ..control import Control
-from ..dominio.plan import TipoPaso, planificar
+from ..dominio.plan import Paso, TipoPaso, planificar
 from .estilo import texto
-from .piezas import Cifra, Flujo, Pasos, boton, etiqueta, fila, frase, pagina, parrafo
-from .textos import hora, largo
+from .piezas import CifraEscrita, Flujo, Pasos, boton, etiqueta, fila, frase, pagina, parrafo
+from .textos import hora, largo, leer_minutos
 
 MEDIA_HORA = 30
+MAXIMO = 12 * 60
 LIBRE = 0
 
 
@@ -28,11 +29,19 @@ class Inicio(QWidget):
         self.aviso = parrafo()
         self.aviso.hide()
         previsto = control.previsto
-        minutos = LIBRE if previsto is None else round(previsto.total_seconds() / 60)
-        self.pasos = Pasos([LIBRE, *range(MEDIA_HORA, 12 * 60 + 1, MEDIA_HORA)], minutos)
-        self.pasos.cambiado.connect(self._cambiar_horas)
-        self.horas = Cifra()
+        # Minutos elegidos. None mientras se escribe algo que aún no se entiende.
+        self._minutos = LIBRE if previsto is None else round(previsto.total_seconds() / 60)
+        valores = [LIBRE, *range(MEDIA_HORA, MAXIMO + 1, MEDIA_HORA)]
+        self.pasos = Pasos(valores, self._minutos)
+        self.pasos.cambiado.connect(self.poner_minutos)
+        self.horas = CifraEscrita()
+        self.horas.setAccessibleName("Tiempo de estudio")
+        self.horas.setToolTip("Púlsalo para escribir el tiempo: 47, 1:30, 2 h")
+        self.horas.textEdited.connect(self._escribir_horas)
+        self.horas.editingFinished.connect(self._fijar_horas)
+        self.horas.returnPressed.connect(self.setFocus)
         self.previsto = frase()
+        self.descansos = parrafo()
         self.fichas = Flujo()
         self.nueva = QLineEdit(placeholderText="Escribe una asignatura")
         self.nueva.setFont(texto())
@@ -56,7 +65,9 @@ class Inicio(QWidget):
         arriba.addWidget(self.horas)
         arriba.addSpacing(12)
         arriba.addWidget(self.previsto)
-        arriba.addSpacing(34)
+        arriba.addSpacing(4)
+        arriba.addWidget(self.descansos)
+        arriba.addSpacing(28)
         arriba.addWidget(etiqueta("Asignatura"))
         arriba.addSpacing(12)
         arriba.addLayout(self.fichas)
@@ -86,28 +97,53 @@ class Inicio(QWidget):
         if self._elegida not in nombres:
             self._elegida = next(iter(nombres), "")
         self._pintar_fichas()
-        self.actualizar_hora()
+        self.poner_minutos(self._minutos)
         _, semana = self._control.semana()
         hoy = sum(semana.get(self._control.hoy(), {}).values(), timedelta(0))
         self.boton_diario.setText(f"Diario · hoy {largo(hoy)}" if hoy else "Diario")
 
+    # Tiempo
+
+    def poner_minutos(self, minutos: int) -> None:
+        self._minutos = minutos
+        self._control.previsto = timedelta(minutes=minutos) if minutos else None
+        self.pasos.poner(minutos)
+        self.horas.setText(largo(timedelta(minutes=minutos)) if minutos else "Libre")
+        self.actualizar_hora()
+        self._activar()
+
+    def _escribir_horas(self, escrito: str) -> None:
+        """Mientras se escribe ya se ve el reparto, pero aún no se guarda nada."""
+        leido = leer_minutos(escrito)
+        self._minutos = None if leido is None else min(leido, MAXIMO)
+        if self._minutos is not None:
+            self.pasos.poner(self._minutos)
+        self.actualizar_hora()
+        self._activar()
+
+    def _fijar_horas(self) -> None:
+        if self._minutos is None:
+            previsto = self._control.previsto or timedelta(0)
+            self._minutos = round(previsto.total_seconds() / 60)
+        self.poner_minutos(self._minutos)
+
     def actualizar_hora(self) -> None:
         """Se llama también cada pocos segundos: la hora de fin depende de la de ahora."""
-        previsto, config = self._control.previsto, self._control.config
-        if previsto is None:
-            self.horas.setText("Libre")
-            self.previsto.setText(f"Bloques de {largo(config.bloque)} hasta que pares")
+        config = self._control.config
+        if self._minutos is None:
+            self.previsto.setText("Escribe 47, 1:30 o 2 h")
+            self.descansos.setText("")
             return
-        pasos = planificar(config, previsto, self._control.ciclo_inicial())
-        bloques = sum(p.tipo is TipoPaso.ESTUDIO for p in pasos)
+        if self._minutos == LIBRE:
+            self.previsto.setText("Hasta que pares")
+            self.descansos.setText(
+                f"Bloques de {largo(config.bloque)}, descansos de {largo(config.descanso)}"
+            )
+            return
+        pasos = planificar(config, timedelta(minutes=self._minutos), self._control.ciclo_inicial())
         fin = self._control.ahora().utc + sum((p.duracion for p in pasos), timedelta(0))
-        self.horas.setText(largo(previsto))
-        cuantos = "1 bloque" if bloques == 1 else f"{bloques} bloques"
-        self.previsto.setText(f"{cuantos} · terminas a las {hora(fin)}")
-
-    def _cambiar_horas(self, minutos: int) -> None:
-        self._control.previsto = timedelta(minutes=minutos) if minutos else None
-        self.actualizar_hora()
+        self.previsto.setText(f"Terminas a las {hora(fin)}")
+        self.descansos.setText(resumen(pasos))
 
     # Asignaturas
 
@@ -167,9 +203,24 @@ class Inicio(QWidget):
 
     def _activar(self) -> None:
         escrita = not self.nueva.isHidden() and self.nueva.text().strip()
-        self.boton_empezar.setEnabled(bool(escrita or self._elegida))
+        lista = bool(escrita or self._elegida)
+        self.boton_empezar.setEnabled(lista and self._minutos is not None)
 
     def _empezar(self) -> None:
+        self._fijar_horas()
         self._crear()
         if self._elegida:
             self.empezar.emit(self._elegida, self.objetivo.text())
+
+
+def resumen(pasos: list[Paso]) -> str:
+    """2 bloques · 1 descanso de 5 min."""
+    descansos = [p.duracion for p in pasos if p.tipo is TipoPaso.DESCANSO]
+    bloques = len(pasos) - len(descansos)
+    if not descansos:
+        return "1 bloque, sin descansos"
+    partes = f"{bloques} bloques · {len(descansos)} "
+    partes += "descanso" if len(descansos) == 1 else "descansos"
+    if len(set(descansos)) == 1:
+        return f"{partes} de {largo(descansos[0])}"
+    return f"{partes}, {largo(sum(descansos, timedelta(0)))} en total"

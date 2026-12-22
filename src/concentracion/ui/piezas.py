@@ -2,12 +2,13 @@
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLayout,
+    QLineEdit,
     QPushButton,
     QSizePolicy,
     QToolTip,
@@ -110,49 +111,83 @@ class Cifra(QLabel):
         pintor.drawText(round(-px * 0.03), round(self.height() - self._maximo * 0.02), self.text())
 
 
+class CifraEscrita(QLineEdit):
+    """La cifra grande cuando además se puede escribir encima."""
+
+    def __init__(self, maximo: int = 108) -> None:
+        super().__init__()
+        self._maximo = maximo
+        self.setProperty("cifra", True)
+        self.setMaxLength(14)
+        self.setFixedHeight(round(maximo * 1.08))
+        self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
+        self.setTextMargins(-5, 0, 0, 0)  # alinea el trazo con los rótulos
+        self.textChanged.connect(self._encajar)
+
+    def resizeEvent(self, evento) -> None:
+        super().resizeEvent(evento)
+        self._encajar()
+
+    def focusInEvent(self, evento) -> None:
+        super().focusInEvent(evento)
+        # Después del clic, que si no quitaría la selección.
+        QTimer.singleShot(0, self.selectAll)
+
+    def _encajar(self) -> None:
+        ancho = QFontMetricsF(titular(100, 100)).horizontalAdvance(self.text())
+        px = min(self._maximo, int(100 * (self.width() - 8) / max(ancho, 1)))
+        self.setFont(titular(max(px, 20), 100))
+
+
 class Pasos(QWidget):
-    """Botones − y + que recorren una lista de valores."""
+    """Dos botones que recorren una lista ordenada de valores."""
 
     cambiado = Signal(int)
 
-    def __init__(self, valores: list[int], valor: int, alto: int = 44) -> None:
+    def __init__(
+        self,
+        valores: list[int],
+        valor: int,
+        signos: tuple[str, str] = ("−", "+"),
+        nombres: tuple[str, str] = ("Menos", "Más"),
+    ) -> None:
         super().__init__()
-        self.menos = self._boton("−", -1, alto, "Menos")
-        self.mas = self._boton("+", 1, alto, "Más")
+        self._valores = valores
+        self.menos = self._boton(signos[0], nombres[0], lambda: self._mover(self._anterior()))
+        self.mas = self._boton(signos[1], nombres[1], lambda: self._mover(self._siguiente()))
         caja = fila(self.menos, self.mas, espacio=8)
         caja.setContentsMargins(0, 0, 0, 0)
         self.setLayout(caja)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.poner(valor, valores)
+        self.poner(valor)
 
-    def _boton(self, signo: str, salto: int, alto: int, nombre: str) -> QPushButton:
-        pieza = boton(signo, lambda: self._mover(salto), alto=alto)
-        pieza.setFixedWidth(alto)
-        pieza.setStyleSheet(f"border-radius: {alto // 2}px; padding: 0;")
-        pieza.setFont(titular(18))
+    def _boton(self, signo: str, nombre: str, accion: Callable) -> QPushButton:
+        pieza = boton(signo, accion, alto=44)
+        pieza.setFixedWidth(44)
+        pieza.setStyleSheet("border-radius: 22px; padding: 0;")
+        pieza.setFont(titular(26 if signo in "‹›" else 18))
         pieza.setAutoRepeat(True)
         pieza.setAccessibleName(nombre)
         return pieza
 
-    @property
-    def valor(self) -> int:
-        return self._valores[self._indice]
-
     def poner(self, valor: int, valores: list[int] | None = None) -> None:
-        """Se coloca en el valor de la lista más cercano, sin avisar del cambio."""
+        """Fija el valor sin avisar del cambio. Puede ser uno que no esté en la lista."""
         if valores is not None:
             self._valores = valores
-        self._indice = min(range(len(self._valores)), key=lambda i: abs(self._valores[i] - valor))
-        self._activar()
+        self.valor = valor
+        self.menos.setEnabled(self._anterior() is not None)
+        self.mas.setEnabled(self._siguiente() is not None)
 
-    def _mover(self, salto: int) -> None:
-        self._indice = min(max(self._indice + salto, 0), len(self._valores) - 1)
-        self._activar()
-        self.cambiado.emit(self.valor)
+    def _anterior(self) -> int | None:
+        return max((v for v in self._valores if v < self.valor), default=None)
 
-    def _activar(self) -> None:
-        self.menos.setEnabled(self._indice > 0)
-        self.mas.setEnabled(self._indice < len(self._valores) - 1)
+    def _siguiente(self) -> int | None:
+        return min((v for v in self._valores if v > self.valor), default=None)
+
+    def _mover(self, valor: int | None) -> None:
+        if valor is not None:
+            self.poner(valor)
+            self.cambiado.emit(valor)
 
 
 class Flujo(QLayout):
@@ -217,7 +252,8 @@ class Barras(QWidget):
 
     elegido = Signal(object)
 
-    ALTO = 110
+    TECHO = 20  # sitio para el valor de la barra más alta
+    ALTO = 130
     GROSOR = 24
 
     def __init__(self, letras: str) -> None:
@@ -225,15 +261,19 @@ class Barras(QWidget):
         self._letras = letras
         self._valores = [0.0] * len(letras)
         self._textos = [""] * len(letras)
-        self._hoy = 0
+        self._etiquetas = [""] * len(letras)
+        self._hoy: int | None = None
         self.seleccion: int | None = None
         self.setFixedHeight(self.ALTO + 34)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAccessibleName("Estudio por día")
 
-    def poner(self, valores: list[float], textos: list[str], hoy: int) -> None:
-        self._valores, self._textos, self._hoy = valores, textos, hoy
+    def poner(
+        self, valores: list[float], etiquetas: list[str], textos: list[str], hoy: int | None
+    ) -> None:
+        self._valores, self._etiquetas, self._textos = valores, etiquetas, textos
+        self._hoy = hoy
         self.seleccion = None
         self.update()
 
@@ -253,7 +293,9 @@ class Barras(QWidget):
     def keyPressEvent(self, evento) -> None:
         saltos = {Qt.Key.Key_Left: -1, Qt.Key.Key_Right: 1}
         if evento.key() in saltos:
-            origen = self._hoy if self.seleccion is None else self.seleccion
+            origen = self.seleccion
+            if origen is None:
+                origen = self._hoy or 0
             dia = min(max(origen + saltos[evento.key()], 0), len(self._valores) - 1)
             if dia != self.seleccion:
                 self.elegir(dia)
@@ -274,13 +316,14 @@ class Barras(QWidget):
         tenue.setAlphaF(0.3)
         ancho = self.width() / len(self._valores)
         tope = max(self._valores) or 1
+        mayor = self._valores.index(max(self._valores))
         pintor.fillRect(0, self.ALTO, self.width(), 3, tinta)
         pintor.setFont(titular(13))
         for i, valor in enumerate(self._valores):
             centro = (i + 0.5) * ancho
             color = tinta if self.seleccion in (None, i) else tenue
             if valor:
-                alto = max(valor / tope * (self.ALTO - 4), 4)
+                alto = max(valor / tope * (self.ALTO - self.TECHO), 4)
                 x, y, g = centro - self.GROSOR / 2, self.ALTO - alto, self.GROSOR
                 # Redondeada por arriba y recta en la base.
                 barra = QPainterPath()
@@ -288,8 +331,21 @@ class Barras(QWidget):
                 recorte = QPainterPath()
                 recorte.addRect(x, y, g, alto)
                 pintor.fillPath(barra.intersected(recorte), color)
+                if i == mayor:
+                    self._escribir_valor(pintor, i, centro, round(y))
             zona = QRect(round(i * ancho), self.ALTO + 9, round(ancho), 18)
             pintor.setPen(color)
             pintor.drawText(zona, Qt.AlignmentFlag.AlignCenter, self._letras[i])
             if i == self._hoy:
                 pintor.fillRect(round(centro) - 8, self.ALTO + 30, 16, 3, color)
+
+    def _escribir_valor(self, pintor: QPainter, i: int, centro: float, y: int) -> None:
+        """Solo en la barra más alta: da la escala sin llenar el gráfico de números."""
+        pintor.save()
+        pintor.setFont(texto(12))
+        pintor.setPen(self.palette().color(self.foregroundRole()))
+        ancho = pintor.fontMetrics().horizontalAdvance(self._etiquetas[i]) + 2
+        x = min(max(round(centro - ancho / 2), 0), self.width() - ancho)
+        zona = QRect(x, y - self.TECHO, ancho, self.TECHO - 4)
+        pintor.drawText(zona, Qt.AlignmentFlag.AlignCenter, self._etiquetas[i])
+        pintor.restore()

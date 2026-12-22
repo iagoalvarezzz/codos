@@ -6,8 +6,8 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QScrollArea, QVBoxLayout, QWidget
 
 from ..control import Control
-from .piezas import Barras, Cifra, cabecera, etiqueta, fila, frase, pagina, parrafo
-from .textos import dia_corto, largo
+from .piezas import Barras, Cifra, Pasos, cabecera, etiqueta, fila, frase, pagina, parrafo
+from .textos import dia_corto, largo, semana_corta
 
 
 class Diario(QWidget):
@@ -19,6 +19,8 @@ class Diario(QWidget):
         self._dias: list[date] = []
         self._semana: dict[date, dict[str, timedelta]] = {}
         self.titulo = etiqueta()
+        self.semanas = Pasos([0], 0, ("‹", "›"), ("Semana anterior", "Semana siguiente"))
+        self.semanas.cambiado.connect(lambda _: self._leer())
         self.total = Cifra(maximo=68)
         self.barras = Barras("LMXJVSD")
         self.barras.elegido.connect(self._pintar)
@@ -26,11 +28,11 @@ class Diario(QWidget):
 
         lamina, caja = pagina()
         caja.addLayout(cabecera("Diario", self.volver.emit))
-        caja.addSpacing(36)
-        caja.addWidget(self.titulo)
-        caja.addSpacing(12)
+        caja.addSpacing(26)
+        caja.addLayout(fila(self.titulo, None, self.semanas))
+        caja.addSpacing(6)
         caja.addWidget(self.total)
-        caja.addSpacing(30)
+        caja.addSpacing(22)
         caja.addWidget(self.barras)
         caja.addSpacing(26)
         caja.addWidget(self._zona, 1)
@@ -39,12 +41,19 @@ class Diario(QWidget):
         exterior.addWidget(lamina)
 
     def mostrar(self) -> None:
-        self._dias, self._semana = self._control.semana()
+        """Se abre siempre por la semana actual."""
+        self.semanas.poner(0, [*range(-self._control.semanas_anteriores(), 1)])
+        self._leer()
+
+    def _leer(self) -> None:
+        self._dias, self._semana = self._control.semana(-self.semanas.valor)
+        hoy = self._control.hoy()
         totales = [sum(self._semana.get(d, {}).values(), timedelta(0)) for d in self._dias]
         self.barras.poner(
             [t.total_seconds() for t in totales],
+            [largo(t) for t in totales],
             [f"{dia_corto(d)}: {largo(t)}" for d, t in zip(self._dias, totales, strict=True)],
-            self._dias.index(self._control.hoy()),
+            self._dias.index(hoy) if hoy in self._dias else None,
         )
         self._pintar(None)
 
@@ -62,7 +71,10 @@ class Diario(QWidget):
     def _pintar(self, elegido: int | None) -> None:
         dias = self._dias if elegido is None else [self._dias[elegido]]
         total = sum((t for d in dias for t in self._semana.get(d, {}).values()), timedelta(0))
-        rotulo = "Esta semana" if elegido is None else dia_corto(self._dias[elegido])
+        if elegido is None:
+            rotulo = semana_corta(self._dias[0], self._control.hoy())
+        else:
+            rotulo = dia_corto(self._dias[elegido])
         self.titulo.setText(rotulo.upper())
         self.total.setText(largo(total))
         lista = QWidget()
@@ -77,6 +89,8 @@ class Diario(QWidget):
             linea.setStretch(0, 1)
             caja.addLayout(linea)
         if not lineas:
-            caja.addWidget(parrafo("Aquí aparecerá lo que estudies."))
+            actual = self.semanas.valor == 0 and elegido is None
+            vacio = "Aquí aparecerá lo que estudies." if actual else "Sin estudio."
+            caja.addWidget(parrafo(vacio))
         caja.addStretch(1)
         self._zona.setWidget(lista)

@@ -59,6 +59,7 @@ def hoja(fondo: str = AMARILLO, tinta: str = TINTA) -> str:
         placeholder-text-color: {mezcla(fondo, tinta, 0.6)};
         selection-background-color: {tinta}; selection-color: {fondo};
     }}
+    QLineEdit[cifra="true"] {{ padding: 0; }}
     QScrollArea {{ border: 0; }}
     QScrollBar:vertical {{ width: 16px; background: transparent; }}
     QScrollBar::handle:vertical {{ 

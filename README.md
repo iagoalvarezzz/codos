@@ -14,10 +14,11 @@ Estado: fase 1 en construcción. Ya permite poner horas de estudio, retrasar des
 
 ## Cómo se usa
 
-1. Elige cuántas horas quieres estudiar con − y +. Por debajo de 30 minutos queda en «Libre», sin límite.
+1. Elige cuánto quieres estudiar con − y +, o pulsa la cifra y escribe el tiempo: `47`, `1:30` o `2 h`. La aplicación reparte los descansos y calcula a qué hora terminas. Por debajo de 30 minutos, − lo deja en «Libre», sin límite.
 2. Toca la asignatura y pulsa **Empezar**. La ventana se pone negra mientras estudias.
 3. Al cumplirse el bloque suena un aviso y el tiempo sigue contando. Descansa cuando quieras: el descanso se alarga según lo que lleves.
 4. Al terminar puedes quitar minutos del final si te despistaste.
+5. En **Diario**, las flechas pasan de una semana a otra y al tocar una barra se ve ese día.
 
 Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. Lo que ya has estudiado sigue en el diario.
 

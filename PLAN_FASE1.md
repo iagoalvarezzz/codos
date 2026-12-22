@@ -20,6 +20,8 @@ Parte de `SPEC.md`. Donde difieran, manda este plan.
 
 **D3.** Pones, por ejemplo, 4 horas y la app reparte bloques y descansos y calcula a qué hora terminas. Las horas son de estudio neto, sin contar descansos ni pausas. Si retrasas un descanso, ese tiempo se descuenta de lo que falta, el descanso se alarga según la regla y la hora de fin se recalcula. Al llegar al objetivo avisa, pero no corta.
 
+El tiempo se elige con − y + de media en media hora o se escribe: 47, 1:30, 2 h. Con 47 minutos salen un bloque de 25, un descanso de 5 y un bloque de 22.
+
 Con 4 horas y los valores iniciales salen 9 bloques de 25 minutos y uno de 15, con 7 descansos de 5 y 2 de 15: 5 horas y 5 minutos en total.
 
 **D4.** Los avisos cada 30 minutos sustituyen a los de 50 y 90 de la especificación. Guardar solo la última actividad no sirve, porque al volver y mover el ratón esa hora pasa a ser la de la vuelta. La app anota cada ausencia de 30 minutos o más y al cerrar pregunta si la descuentas. Nunca descuenta por su cuenta, de modo que estudiar en papel o tocar un instrumento sigue contando.
@@ -94,7 +96,7 @@ Versiones: Python 3.13, PySide6 6.12 (admite de 3.10 a 3.15 [3]) y PyInstaller 6
 - **Descanso:** el mayor entre el base (5 o 15 minutos) y una quinta parte del estudio desde el último descanso, con tope de 20. Con 25 minutos salen 5; con 50, 10; con 120, 20.
 - **Último bloque:** si después de un bloque quedasen menos de 15 minutos para el objetivo, se suman a ese bloque.
 - **Aviso de 30 minutos:** cuenta tiempo extra, sin las pausas.
-- **Descanso largo:** toca tras cuatro bloques cumplidos. Un bloque con mucho tiempo extra cuenta como uno. La cuenta vuelve a cero tras el descanso largo y al cambiar de día.
+- **Descanso largo:** toca tras cuatro bloques cumplidos. Un bloque con mucho tiempo extra cuenta como uno. La cuenta vuelve a cero tras el descanso largo, al cambiar de día y si entre dos sesiones pasa al menos lo que dura el descanso largo.
 - **Medida del tiempo:** la duración sale de un reloj monótono, para que un cambio de hora no la altere. Los relojes de Windows de este tipo pueden incluir el tiempo suspendido, como `GetTickCount64` [4], así que la suspensión se detecta aparte: por el aviso del sistema [5] y, si no llega, por un salto de más de 30 segundos entre dos actualizaciones.
 
 ## 5. Datos
@@ -116,7 +118,7 @@ Cada paso termina con las pruebas en verde y su salida a la vista.
 
 1. **Reloj, motor y reparto de horas. Hecho.** 52 pruebas en verde, entre ellas 400 secuencias aleatorias de acciones en las que el total se compara con una cuenta independiente. Pasan en Linux y en Windows.
 2. **Datos. Hecho.** Pruebas: medianoche, cambio de hora del 28 de marzo de 2027, cierre brusco a mitad de bloque, recorte que abarca varios tramos.
-3. **Ventana usable. Hecho.** Asignatura, objetivo, horas previstas con hora de fin, botones, sonido, cierre con recorte y totales de hoy y de la semana. Desde aquí ya puedes estudiar con ella. Rediseñada después según D5.
+3. **Ventana usable. Hecho.** Asignatura, objetivo, horas previstas con hora de fin, botones, sonido, cierre con recorte y totales de hoy y de cada semana. Desde aquí ya puedes estudiar con ella. Rediseñada después según D5.
 4. **Integración con Windows.** Bandeja, mini contador, atajos, nota rápida, suspensión y registro de ausencias.
 5. **Ejecutable.** GitHub Actions ya genera la carpeta de PyInstaller en cada subida y comprueba que arranca. Falta el arranque con Windows opcional.
 
