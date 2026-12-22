@@ -23,16 +23,11 @@ from .dll import declarar, kernel32, user32
 
 WM_POWERBROADCAST = 0x0218
 PBT_APMSUSPEND = 0x0004
-WM_HOTKEY = 0x0312
 WM_ABRIR = 0x8000 + 1  # WM_APP + 1
 
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 
-MODIFICADORES = {"Alt": 0x0001, "Ctrl": 0x0002, "Mayús": 0x0004}
-MOD_NOREPEAT = 0x4000
-TECLAS = {"Alt": 0x12, "Ctrl": 0x11, "Mayús": 0x10}
-SIN_CAMBIAR_TECLADO = 0x4
 ASFW_ANY = 0xFFFFFFFF
 
 TITULO = "Concentracion.Receptor"
@@ -48,27 +43,6 @@ class LASTINPUTINFO(ctypes.Structure):
 declarar(user32.GetLastInputInfo, wintypes.BOOL, ctypes.POINTER(LASTINPUTINFO))
 declarar(kernel32.GetTickCount, wintypes.DWORD)
 declarar(kernel32.SetThreadExecutionState, wintypes.DWORD, wintypes.DWORD)
-declarar(
-    user32.RegisterHotKey,
-    wintypes.BOOL,
-    wintypes.HWND,
-    ctypes.c_int,
-    wintypes.UINT,
-    wintypes.UINT,
-)
-declarar(user32.UnregisterHotKey, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
-declarar(user32.GetKeyboardLayout, wintypes.HKL, wintypes.DWORD)
-declarar(
-    user32.ToUnicodeEx,
-    ctypes.c_int,
-    wintypes.UINT,
-    wintypes.UINT,
-    ctypes.POINTER(ctypes.c_ubyte),
-    wintypes.LPWSTR,
-    ctypes.c_int,
-    wintypes.UINT,
-    wintypes.HKL,
-)
 declarar(user32.GetForegroundWindow, wintypes.HWND)
 declarar(user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
 declarar(user32.FindWindowW, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR)
@@ -90,15 +64,7 @@ class _Receptor(QWidget):
         return False, 0
 
 
-def separar(combinacion: str) -> tuple[int, int]:
-    """Modificadores y tecla de «Ctrl+Alt+P». Admite letras, cifras y F1 a F12."""
-    *modificadores, tecla = combinacion.split("+")
-    codigo = 0x6F + int(tecla[1:]) if len(tecla) > 1 else ord(tecla)
-    return sum(MODIFICADORES[m] for m in modificadores), codigo
-
-
 class SistemaWindows(Sistema):
-    hay_atajos = True
     hay_programas = True
 
     def __init__(self) -> None:
@@ -106,7 +72,6 @@ class SistemaWindows(Sistema):
         # Windows y Edge necesitan un programa que lanzar: solo sirve el ejecutable.
         self.hay_arranque = self.hay_edge = bool(getattr(sys, "frozen", False))
         self._receptor = _Receptor(self)
-        self._atajos: list[str] = []
         self._despierto = False
         if self.hay_arranque and self.arranca_con_windows():
             self.poner_arranque(True)  # por si se ha movido la carpeta
@@ -114,8 +79,6 @@ class SistemaWindows(Sistema):
     def recibir(self, mensaje: int, parametro: int) -> bool:
         if mensaje == WM_POWERBROADCAST and parametro == PBT_APMSUSPEND:
             self.se_suspende.emit()
-        elif mensaje == WM_HOTKEY and 0 < parametro <= len(self._atajos):
-            self.atajo.emit(self._atajos[parametro - 1])
         elif mensaje == WM_ABRIR:
             self.abrir.emit()
         else:
@@ -136,37 +99,6 @@ class SistemaWindows(Sistema):
         if activo != self._despierto:
             self._despierto = activo
             kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if activo else 0))
-
-    # Atajos
-
-    def poner_atajos(self, atajos: dict[str, str]) -> set[str]:
-        ventana = self._receptor.ventana
-        for numero in range(1, len(self._atajos) + 1):
-            user32.UnregisterHotKey(ventana, numero)
-        self._atajos = list(atajos)
-        fallidos = set()
-        for numero, (nombre, combinacion) in enumerate(atajos.items(), start=1):
-            modificadores, tecla = separar(combinacion)
-            if not user32.RegisterHotKey(ventana, numero, modificadores | MOD_NOREPEAT, tecla):
-                fallidos.add(nombre)
-        return fallidos
-
-    def escribe_un_caracter(self, combinacion: str) -> bool:
-        modificadores = combinacion.split("+")[:-1]
-        if not {"Ctrl", "Alt"} <= set(modificadores):  # juntas equivalen a AltGr
-            return False
-        # Se pregunta al teclado actual qué escribiría, sin pulsar nada.
-        pulsadas = (ctypes.c_ubyte * 256)()
-        for modificador in modificadores:
-            pulsadas[TECLAS[modificador]] = 0x80
-        _, tecla = separar(combinacion)
-        salida = ctypes.create_unicode_buffer(8)
-        teclado = user32.GetKeyboardLayout(0)
-        escritos = user32.ToUnicodeEx(
-            tecla, 0, pulsadas, salida, len(salida), SIN_CAMBIAR_TECLADO, teclado
-        )
-        # Negativo: una tecla muerta, como un acento, que también escribe.
-        return escritos < 0 or (escritos > 0 and salida[0].isprintable())
 
     # Ventanas
 

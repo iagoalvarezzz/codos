@@ -5,7 +5,7 @@ from collections.abc import Callable, Collection, Iterable
 from contextlib import suppress
 from datetime import date, datetime, timedelta
 
-from .ajustes import guardar_atajo, guardar_config, leer_atajos, leer_config
+from .ajustes import guardar_config, leer_config
 from .datos.almacen import Almacen, Nota, Resultado
 from .dominio.bloqueo import Bloqueo, leer_web, mostrar_web
 from .dominio.inactividad import UMBRAL, Ausencia, DetectorInactividad
@@ -60,13 +60,6 @@ class Control:
             raise AccionNoPermitida("La configuración solo se cambia con el temporizador parado")
         guardar_config(self._almacen, config)
         self.config = config
-
-    @property
-    def atajos(self) -> dict[str, str]:
-        return leer_atajos(self._almacen)
-
-    def cambiar_atajo(self, nombre: str, combinacion: str) -> None:
-        guardar_atajo(self._almacen, nombre, combinacion)
 
     def preferencia(self, clave: str, inicial: str = "") -> str:
         valor = self._almacen.ajuste(clave)

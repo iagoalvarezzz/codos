@@ -93,7 +93,6 @@ class Ventana(QMainWindow):
         self.inicio.ajustes.connect(self.abrir_ajustes)
         self.diario.volver.connect(self.volver)
         self.ajustes.volver.connect(self.volver)
-        self.ajustes.atajos_cambiados.connect(self._registrar_atajos)
         self.ajustes.webs.connect(self.abrir_webs)
         self.webs.volver.connect(self.abrir_ajustes)
         self.ajustes.programas.connect(self.abrir_programas)
@@ -106,7 +105,6 @@ class Ventana(QMainWindow):
         self.marcha.nota.connect(self.nota.abrir)
         self.cierre.guardar.connect(self.guardar)
         self.sistema.se_suspende.connect(self._suspender)
-        self.sistema.atajo.connect(self._atajo)
         self.sistema.abrir.connect(self.abrir)
 
         self.temporizador = QTimer(self)
@@ -116,18 +114,12 @@ class Ventana(QMainWindow):
         self._hora_inicio.setInterval(10_000)
         self._hora_inicio.timeout.connect(self.inicio.actualizar_hora)
         self.volver()
-        avisos = []
         if interrumpidas:
             ultima = interrumpidas[-1]
-            avisos.append(
+            self.inicio.aviso.setText(
                 f"La sesión de {ultima.asignatura} se cortó. "
                 f"Está guardada hasta las {hora(ultima.fin)}."
             )
-        if ocupados := self._registrar_atajos():
-            combinaciones = " y ".join(control.atajos[n] for n in ocupados)
-            avisos.append(f"{combinaciones}: lo usa otro programa. Cámbialo en Ajustes.")
-        if avisos:
-            self.inicio.aviso.setText("\n".join(avisos))
             self.inicio.aviso.show()
 
     # Pantallas
@@ -292,22 +284,6 @@ class Ventana(QMainWindow):
         if self._estudiando:
             self.marcha.suspender()
 
-    def _registrar_atajos(self) -> set[str]:
-        """Devuelve los que ya usa otro programa."""
-        ocupados = self.sistema.poner_atajos({n: c for n, c in self.control.atajos.items() if c})
-        self.ajustes.poner_ocupados(ocupados)
-        return ocupados
-
-    def _atajo(self, nombre: str) -> None:
-        if nombre == "nota":
-            self.nota.abrir()
-        elif not self._estudiando:
-            self.abrir()
-        elif nombre == "pausar":
-            self.marcha.alternar_pausa()
-        else:
-            self.marcha.hacer_principal()
-
     # Cierre
 
     def _confirmar_salida(self) -> bool:
@@ -336,7 +312,6 @@ class Ventana(QMainWindow):
             self.control.archivar(self.cierre.recorte, None, self.cierre.descontadas)
         self.edge.cerrar()
         self.sistema.mantener_despierto(False)
-        self.sistema.poner_atajos({})
         for pieza in (self.mini, self.nota, self.aviso, self.bandeja):
             pieza.hide()
         self.hide()

@@ -14,7 +14,6 @@ from concentracion.ui.ventana import Ventana
 class SistemaFalso(Sistema):
     """Apunta lo que se le pide y deja simular lo que haría Windows."""
 
-    hay_atajos = True
     hay_arranque = True
     hay_edge = True
     hay_programas = True
@@ -23,8 +22,6 @@ class SistemaFalso(Sistema):
         super().__init__()
         self.quieto = None  # tiempo sin tocar el PC
         self.despierto = False
-        self.registrados = {}
-        self.ocupadas = set()  # combinaciones de otros programas
         self.arranque = False
         self.activada = None
         self.edge_preparado = 0
@@ -77,13 +74,6 @@ class SistemaFalso(Sistema):
 
     def mantener_despierto(self, activo):
         self.despierto = activo
-
-    def poner_atajos(self, atajos):
-        self.registrados = atajos
-        return {n for n, c in atajos.items() if c in self.ocupadas}
-
-    def escribe_un_caracter(self, combinacion):
-        return combinacion == "Ctrl+Alt+E"
 
     def ventana_activa(self):
         return 77

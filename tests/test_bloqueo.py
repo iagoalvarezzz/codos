@@ -70,7 +70,7 @@ def pide(banco):
 
 
 def test_bloquea_al_estudiar_y_no_en_el_descanso(con_webs):
-    banco, atajo = con_webs, con_webs.sistema.atajo.emit
+    banco, marcha = con_webs, con_webs.ventana.marcha
     assert pide(banco) is None
     banco.empezar()
     fin = banco.reloj.ahora().utc + m(25)
@@ -78,21 +78,21 @@ def test_bloquea_al_estudiar_y_no_en_el_descanso(con_webs):
     banco.pasar(m(25))
     assert pide(banco) == "extra"
     assert banco.edge.bloqueo.hasta is None
-    atajo("pausar")
+    marcha.alternar_pausa()
     assert pide(banco) == "pausa"  # si no, pausar bastaría para saltárselo
     banco.pasar(m(90))
     assert pide(banco) == "pausa"
-    atajo("pausar")
-    atajo("descansar")
+    marcha.alternar_pausa()
+    marcha.hacer_principal()
     assert banco.control.motor.estado is Estado.DESCANSO
     assert pide(banco) is None
-    atajo("pausar")
+    marcha.alternar_pausa()
     assert pide(banco) is None  # la pausa de un descanso tampoco bloquea
-    atajo("pausar")
-    atajo("descansar")
+    marcha.alternar_pausa()
+    marcha.hacer_principal()
     assert banco.control.motor.estado is Estado.ENTRE_BLOQUES
     assert pide(banco) is None
-    atajo("descansar")
+    marcha.hacer_principal()
     assert pide(banco) == "bloque"
     banco.ventana.marcha.boton_terminar.click()
     assert pide(banco) is None
@@ -128,7 +128,7 @@ def test_la_lista_no_se_cambia_con_el_temporizador_en_marcha(con_webs):
         with pytest.raises(AccionNoPermitida):
             banco.control.poner_web("reddit.com")
         banco.pasar(m(25))
-        banco.sistema.atajo.emit("descansar")  # tampoco en el descanso
+        banco.ventana.marcha.hacer_principal()  # tampoco en el descanso
     assert banco.control.webs == ["x.com", "youtube.com"]
     banco.terminar_y_guardar()
     banco.control.quitar_web("x.com")

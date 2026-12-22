@@ -128,7 +128,7 @@ Comportamiento decidido al construir el paso 4:
 - **Impedir la suspensión** se aplica en bloque, descanso y tiempo extra. A las 2 horas de tiempo extra se deja de impedir, porque parece un olvido; si el PC se suspende, la sesión se pausa.
 - **Las notas** salen en el descanso y en el cierre, y siguen pendientes hasta marcarlas como hechas, aunque cambies de sesión.
 
-Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansar) y Ctrl+Alt+N (nota). En el teclado español Ctrl+Alt equivale a AltGr, por eso se evitan combinaciones como Ctrl+Alt+E, que escribe «€». Si otro programa ya usa un atajo, el registro suele fallar [6]; la app lo avisa al abrirse y en Ajustes. Tampoco deja elegir combinaciones que escriban un carácter en tu teclado.
+**Los atajos de teclado se quitaron después de la fase 3** porque añadían complejidad sin usarse. Así funcionaban: iniciales y configurables, Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansar) y Ctrl+Alt+N (nota). En el teclado español Ctrl+Alt equivale a AltGr, por eso se evitan combinaciones como Ctrl+Alt+E, que escribe «€». Si otro programa ya usa un atajo, el registro suele fallar [6]; la app lo avisa al abrirse y en Ajustes. Tampoco deja elegir combinaciones que escriban un carácter en tu teclado.
 
 ## 7. Qué comprobarás a mano
 

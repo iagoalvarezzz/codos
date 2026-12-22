@@ -22,14 +22,6 @@ Estado: fases 1 a 3 construidas. Reparte bloques y descansos, deja retrasar el d
 
 Si cierras la ventana con una sesión en marcha, sigue contando: queda un mini contador en pantalla y un icono junto al reloj. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**. En **Ajustes** puedes hacer que se abra con Windows, ya escondida en ese icono.
 
-Atajos, que se cambian en **Ajustes** y funcionan desde cualquier programa:
-
-| Atajo | Qué hace |
-|---|---|
-| Ctrl+Alt+P | Pausar o reanudar |
-| Ctrl+Alt+D | Descansar, volver del descanso o empezar el siguiente bloque |
-| Ctrl+Alt+N | Apuntar una idea para verla en el descanso |
-
 Si pasas 30 minutos o más sin tocar el teclado ni el ratón, al terminar te ofrece quitar ese rato. No quita nada por su cuenta. Solo mira cuánto hace de la última pulsación o movimiento, no qué teclas pulsas.
 
 ### Bloquear webs

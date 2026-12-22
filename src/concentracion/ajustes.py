@@ -8,8 +8,6 @@ from .dominio.plan import Config
 
 DURACIONES = ("bloque", "descanso", "descanso_largo", "aviso_extra_cada")
 
-ATAJOS = {"pausar": "Ctrl+Alt+P", "descansar": "Ctrl+Alt+D", "nota": "Ctrl+Alt+N"}
-
 
 def leer_config(almacen: Almacen) -> Config:
     cambios: dict[str, timedelta | int] = {}
@@ -24,13 +22,3 @@ def leer_config(almacen: Almacen) -> Config:
 def guardar_config(almacen: Almacen, config: Config) -> None:
     ajustes = {c: str(int(getattr(config, c).total_seconds())) for c in DURACIONES}
     almacen.guardar_ajustes(ajustes | {"bloques_por_ciclo": str(config.bloques_por_ciclo)})
-
-
-def leer_atajos(almacen: Almacen) -> dict[str, str]:
-    """Combinación de cada atajo. Vacía si se ha quitado."""
-    guardados = {nombre: almacen.ajuste(f"atajo_{nombre}") for nombre in ATAJOS}
-    return {n: ATAJOS[n] if valor is None else valor for n, valor in guardados.items()}
-
-
-def guardar_atajo(almacen: Almacen, nombre: str, combinacion: str) -> None:
-    almacen.guardar_ajustes({f"atajo_{nombre}": combinacion})

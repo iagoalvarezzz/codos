@@ -240,23 +240,23 @@ def test_forzar_alcanza_al_que_se_esconde(banco):
 
 
 def test_el_descanso_libera_y_al_volver_se_cierra(con_discord):
-    banco, atajo = con_discord, con_discord.sistema.atajo.emit
+    banco, marcha = con_discord, con_discord.ventana.marcha
     banco.empezar()
     banco.pasar(m(25))
     assert banco.control.motor.estado is Estado.EXTRA
     banco.sistema.abrir_programa("Discord")
     banco.segundos(3)
     assert banco.ventana.aviso.isVisible()  # en el tiempo extra también
-    atajo("descansar")
+    marcha.hacer_principal()
     assert not banco.ventana.aviso.isVisible()
     banco.segundos(60)
     assert banco.sistema.pedidos == []
-    atajo("descansar")
+    marcha.hacer_principal()
     banco.segundos(30)
     assert banco.control.motor.estado is Estado.ENTRE_BLOQUES and banco.sistema.pedidos == []
-    atajo("descansar")
+    marcha.hacer_principal()
     banco.segundos(5)
-    atajo("pausar")  # la pausa de un bloque no sirve para saltárselo
+    marcha.alternar_pausa()  # la pausa de un bloque no sirve para saltárselo
     banco.segundos(7)
     assert banco.sistema.pedidos == ["discord.exe"]
 
@@ -471,7 +471,7 @@ def test_las_listas_no_se_cambian_con_el_temporizador_en_marcha(con_discord):
         with pytest.raises(AccionNoPermitida):
             banco.control.solo_permitidos = True
         banco.pasar(m(25))
-        banco.sistema.atajo.emit("descansar")  # tampoco en el descanso
+        banco.ventana.marcha.hacer_principal()  # tampoco en el descanso
     assert banco.control.reglas == Reglas(False, (DISCORD,))
 
 
