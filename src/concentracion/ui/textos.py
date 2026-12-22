@@ -1,7 +1,7 @@
 """Duraciones y horas como se leen en pantalla."""
 
 import math
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 
 def reloj(duracion: timedelta, hacia_arriba: bool = False) -> str:
@@ -23,3 +23,12 @@ def largo(duracion: timedelta) -> str:
 
 def hora(momento: datetime) -> str:
     return momento.astimezone().strftime("%H:%M")
+
+
+DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def dia_corto(dia: date) -> str:
+    """Lunes 11 ene. No depende del idioma de Windows."""
+    return f"{DIAS[dia.weekday()].capitalize()} {dia.day} {MESES[dia.month - 1]}"

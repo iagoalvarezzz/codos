@@ -12,6 +12,7 @@ Parte de `SPEC.md`. Donde difieran, manda este plan.
 | D2 | Suspensión del equipo | S3, sin Modern Standby (salida de `powercfg /a`). Windows 11 sigue sin confirmar |
 | D3 | Qué es una sesión | Varios bloques con la misma asignatura y objetivo, y un número de horas de estudio opcional |
 | D4 | Temporizador olvidado | Aviso cada 30 minutos de tiempo extra y sugerencia de recorte según la actividad de teclado y ratón |
+| D5 | Aspecto | Minimalista, con el lenguaje visual de weiki-weiki |
 
 **D1.** PyInstaller no genera ejecutables de Windows desde Linux [1], así que el `.exe` saldrá de GitHub Actions. Las comprobaciones de la sección 7 las haces tú en tu PC.
 
@@ -22,6 +23,14 @@ Parte de `SPEC.md`. Donde difieran, manda este plan.
 Con 4 horas y los valores iniciales salen 9 bloques de 25 minutos y uno de 15, con 7 descansos de 5 y 2 de 15: 5 horas y 5 minutos en total.
 
 **D4.** Los avisos cada 30 minutos sustituyen a los de 50 y 90 de la especificación. Guardar solo la última actividad no sirve, porque al volver y mover el ratón esa hora pasa a ser la de la vuelta. La app anota cada ausencia de 30 minutos o más y al cerrar pregunta si la descuentas. Nunca descuenta por su cuenta, de modo que estudiar en papel o tocar un instrumento sigue contando.
+
+**D5.** Reglas para cualquier pantalla nueva:
+
+- Dos colores, amarillo `#FFE500` y negro `#0D0D0D`. Fondo negro mientras estudias y amarillo el resto del tiempo. En la fase 2 el negro indicará también que el bloqueo está activo.
+- Una cifra grande y un solo botón macizo por pantalla. Los demás botones llevan solo borde.
+- Unbounded para cifras, títulos y botones; Inter para el texto. Las dos van dentro del programa con su licencia OFL.
+- Sin formularios emergentes. El cierre, el diario y los ajustes son pantallas de la misma ventana, y los ajustes se guardan al tocarlos.
+- Se recuerda la última elección de horas y de asignatura, así que repetir la sesión anterior es un clic.
 
 ## 2. Contradicciones y huecos que afectan a la fase 1
 
@@ -107,7 +116,7 @@ Cada paso termina con las pruebas en verde y su salida a la vista.
 
 1. **Reloj, motor y reparto de horas. Hecho.** 52 pruebas en verde, entre ellas 400 secuencias aleatorias de acciones en las que el total se compara con una cuenta independiente. Pasan en Linux y en Windows.
 2. **Datos. Hecho.** Pruebas: medianoche, cambio de hora del 28 de marzo de 2027, cierre brusco a mitad de bloque, recorte que abarca varios tramos.
-3. **Ventana usable. Hecho.** Asignatura, objetivo, horas previstas con hora de fin, botones, sonido, cierre con recorte y totales de hoy y de la semana. Desde aquí ya puedes estudiar con ella.
+3. **Ventana usable. Hecho.** Asignatura, objetivo, horas previstas con hora de fin, botones, sonido, cierre con recorte y totales de hoy y de la semana. Desde aquí ya puedes estudiar con ella. Rediseñada después según D5.
 4. **Integración con Windows.** Bandeja, mini contador, atajos, nota rápida, suspensión y registro de ausencias.
 5. **Ejecutable.** GitHub Actions ya genera la carpeta de PyInstaller en cada subida y comprueba que arranca. Falta el arranque con Windows opcional.
 
@@ -115,6 +124,7 @@ Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansa
 
 ## 7. Qué comprobarás a mano
 
+- [ ] La ventana se ve bien con la escala de pantalla que usas (100 %, 125 % o 150 %) y el contador se lee desde la silla.
 - [ ] 30 minutos sin tocar el PC: no se suspende y el tiempo cuenta. Si es un portátil, también con batería.
 - [ ] Dejarlo en marcha 35 minutos, volver y cerrar: sugiere recortar justo ese rato.
 - [ ] Suspender 10 minutos desde el menú Inicio (y cerrando la tapa, si es un portátil): no suman.

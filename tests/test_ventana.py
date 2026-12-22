@@ -1,7 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from PySide6.QtWidgets import QDialog, QMessageBox
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
 
 from ayudas import m
 from concentracion.control import Control
@@ -10,8 +11,8 @@ from concentracion.dominio.motor import AccionNoPermitida, Estado
 from concentracion.dominio.plan import Config
 from concentracion.dominio.reloj import RelojSimulado
 from concentracion.dominio.tramos import total_estudio
-from concentracion.ui.dialogos import DialogoAjustes, DialogoCierre
-from concentracion.ui.textos import largo, reloj
+from concentracion.ui.estilo import AMARILLO, TINTA, cargar_fuentes
+from concentracion.ui.textos import dia_corto, largo, reloj
 from concentracion.ui.ventana import Ventana
 
 
@@ -19,6 +20,7 @@ class Banco:
     """Ventana real con reloj simulado: `pasar` hace lo que haría el temporizador."""
 
     def __init__(self, qtbot, ruta):
+        cargar_fuentes()
         self.reloj = RelojSimulado(datetime(2027, 1, 13, 12, 0, tzinfo=UTC))
         self.almacen = Almacen(ruta)
         self.control = Control(self.almacen, self.reloj)
@@ -30,19 +32,36 @@ class Banco:
         """Para que cerrar la ventana al acabar la prueba no pregunte nada."""
         self.control.motor = None
 
-    def empezar(self, asignatura="Física", objetivo="", horas=0.0):
-        self.ventana.asignatura.setCurrentText(asignatura)
-        self.ventana.objetivo.setText(objetivo)
-        self.ventana.horas.setValue(horas)
-        self.ventana.boton_empezar.click()
+    @property
+    def pantalla(self):
+        return self.ventana.pantallas.currentWidget()
+
+    def horas(self, minutos):
+        inicio = self.ventana.inicio
+        inicio.pasos.poner(minutos)
+        inicio.pasos.cambiado.emit(minutos)
+
+    def asignatura(self, nombre):
+        self.ventana.inicio._escribir()
+        self.ventana.inicio.nueva.setText(nombre)
+
+    def empezar(self, asignatura="Física", objetivo="", minutos=0):
+        self.horas(minutos)
+        self.asignatura(asignatura)
+        self.ventana.inicio.objetivo.setText(objetivo)
+        self.ventana.inicio.boton_empezar.click()
         self.ventana.temporizador.stop()  # el tiempo lo lleva la prueba
 
     def pasar(self, lapso: timedelta):
         while lapso > timedelta(0):
             paso = min(lapso, timedelta(seconds=20))
             self.reloj.avanzar(paso)
-            self.ventana.latido()
+            self.ventana.marcha.latido()
             lapso -= paso
+
+    def terminar_y_guardar(self):
+        self.ventana.marcha.boton_terminar.click()
+        self.ventana.cierre.boton_guardar.click()
 
 
 @pytest.fixture
@@ -52,74 +71,116 @@ def banco(qtbot, tmp_path):
     banco.almacen.cerrar()
 
 
-def responder_cierre(monkeypatch, recorte=0, resultado=None, aceptar=True):
-    def exec_(dialogo):
-        dialogo.recorte_min.setValue(recorte)
-        if resultado:
-            dialogo.opciones[resultado].setChecked(True)
-        dialogo.accept() if aceptar else dialogo.reject()
-        return dialogo.result()
-
-    monkeypatch.setattr(DialogoCierre, "exec", exec_)
+def fichas(inicio):
+    """Asignaturas a la vista y cuál está elegida. La última pieza es el «+»."""
+    piezas = [inicio.fichas.itemAt(i).widget() for i in range(inicio.fichas.count())]
+    nombres = [p.accessibleName() for p in piezas[:-1]]
+    return nombres, [p.accessibleName() for p in piezas if p.isChecked()]
 
 
-def test_sesion_completa_con_recorte(banco, monkeypatch):
-    v = banco.ventana
-    assert not v.boton_empezar.isEnabled()
-    banco.empezar("Física", "Tema 3", 2)
-    assert v.titulo.text() == "Física: Tema 3"
-    assert not v.boton_principal.isVisible()
+def test_sesion_completa_con_recorte(banco):
+    v, marcha, cierre = banco.ventana, banco.ventana.marcha, banco.ventana.cierre
+    assert not v.inicio.boton_empezar.isEnabled()
+    banco.empezar("Física", "Tema 3", 120)
+    assert banco.pantalla is marcha
+    assert (marcha.asignatura.text(), marcha.objetivo.text()) == ("Física", "Tema 3")
+    assert marcha.estado.text() == "BLOQUE 1"
+    assert not marcha.principal.isVisible()
     banco.pasar(m(25))
-    assert v.aviso.text().startswith("Bloque cumplido")
+    assert marcha.detalle.text() == "Descansa cuando quieras"
     banco.pasar(m(25))
-    assert v.contador.text() == "+25:00"
-    assert v.boton_principal.text() == "Descansar 10 min"
-    v.boton_principal.click()
+    assert marcha.contador.text() == "25:00"
+    assert marcha.principal.text() == "Descansar 10 min"
+    marcha.principal.click()
     banco.pasar(m(10))
-    assert v.boton_principal.text() == "Empezar bloque de 25 min"
-    v.boton_principal.click()
+    assert (marcha.estado.text(), marcha.principal.text()) == ("SIGUIENTE BLOQUE", "Seguir")
+    marcha.principal.click()
     banco.pasar(m(5))
-    assert v.contador.text() == "20:00"
-    v.boton_pausar.click()
+    assert marcha.contador.text() == "20:00"
+    marcha.pausar.click()
     banco.pasar(m(5))
-    assert v.estado.text() == "En pausa"
-    v.boton_principal.click()
+    assert (marcha.estado.text(), marcha.contador.text()) == ("EN PAUSA", "05:00")
+    marcha.principal.click()
     banco.pasar(m(5))
-    responder_cierre(monkeypatch, recorte=8, resultado=Resultado.A_MEDIAS)
-    v.boton_terminar.click()
-    # 50 + 10 de estudio, menos 8.
-    assert v.total_hoy.text() == "Hoy: 52 min"
-    assert v.paginas.currentIndex() == 0
-    assert total_estudio(banco.almacen.tramos(1)) == m(52)
+    marcha.boton_terminar.click()
+    assert cierre.total.text() == "1 h"
+    cierre.pasos.mas.click()
+    cierre.pasos.mas.click()
+    assert cierre.total.text() == "50 min"
+    cierre.respuestas[Resultado.A_MEDIAS].click()
+    # 50 + 10 de estudio, menos 10.
+    assert banco.pantalla is v.inicio
+    assert v.inicio.boton_diario.text() == "Diario · hoy 50 min"
+    assert total_estudio(banco.almacen.tramos(1)) == m(50)
+    fila = banco.almacen._con.execute("SELECT resultado FROM sesion").fetchone()
+    assert fila[0] == Resultado.A_MEDIAS
 
 
-def test_llegar_al_objetivo_avisa_y_deja_seguir(banco):
-    banco.empezar(horas=0.5)
-    banco.pasar(m(30))
-    assert banco.ventana.aviso.text().startswith("Has llegado a 30 min")
+def test_negro_solo_mientras_se_estudia(banco):
+    marcha = banco.ventana.marcha
+
+    def fondo():
+        return marcha.grab().toImage().pixelColor(3, 3).name().upper()
+
+    banco.empezar()
+    assert fondo() == TINTA
+    banco.pasar(m(26))
+    assert fondo() == TINTA
+    marcha.principal.click()
+    assert fondo() == AMARILLO
+    banco.pasar(m(6))
+    assert banco.control.motor.estado is Estado.ENTRE_BLOQUES
+    assert fondo() == AMARILLO
+    marcha.principal.click()
+    assert fondo() == TINTA
+    marcha.pausar.click()
+    assert fondo() == AMARILLO
+
+
+def test_llegar_al_objetivo_avisa_y_deja_seguir(banco, qtbot):
+    marcha = banco.ventana.marcha
+    banco.empezar(minutos=30)
+    banco.pasar(m(29))
+    with qtbot.waitSignal(marcha.avisado):
+        banco.pasar(m(1))
+    assert marcha.detalle.text() == "Has llegado a 30 min"
     banco.pasar(m(30))
     assert banco.control.motor.estado is Estado.EXTRA
-    assert banco.ventana.aviso.text() == "Sigue contando: 30 min de tiempo extra."
+    assert marcha.progreso.text() == "Llevas 1 h de 30 min"
 
 
-def test_cerrar_el_dialogo_con_la_x_guarda_la_sesion_entera(banco, monkeypatch):
+def test_avisa_cada_media_hora_de_tiempo_extra(banco, monkeypatch):
+    pitidos = []
+    monkeypatch.setattr(QApplication, "beep", lambda: pitidos.append(1))
+    banco.empezar()
+    banco.pasar(m(25))
+    assert len(pitidos) == 1
+    banco.pasar(m(29))
+    assert len(pitidos) == 1
+    banco.pasar(m(1))
+    assert len(pitidos) == 2
+    assert banco.ventana.marcha.detalle.text() == "55 min sin descansar"
+    banco.pasar(m(30))
+    assert len(pitidos) == 3
+
+
+def test_cerrar_la_ventana_en_el_cierre_respeta_el_recorte(banco):
     banco.empezar()
     banco.pasar(m(12))
-    responder_cierre(monkeypatch, recorte=5, aceptar=False)
-    banco.ventana.boton_terminar.click()
-    assert banco.ventana.total_hoy.text() == "Hoy: 12 min"
+    banco.ventana.marcha.boton_terminar.click()
+    banco.ventana.cierre.pasos.mas.click()
+    assert banco.ventana.close()
+    assert total_estudio(banco.almacen.tramos(1)) == m(7)
     assert banco.almacen.cerrar_interrumpidas() == []
 
 
 def test_salir_con_sesion_en_marcha_pregunta(banco, monkeypatch):
     banco.empezar()
     banco.pasar(m(3))
-    no, si = QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes
-    monkeypatch.setattr(QMessageBox, "question", lambda *_: no)
+    monkeypatch.setattr(Ventana, "_confirmar_salida", lambda _: False)
     assert not banco.ventana.close()
     assert banco.control.en_marcha
-    monkeypatch.setattr(QMessageBox, "question", lambda *_: si)
-    responder_cierre(monkeypatch)
+    monkeypatch.setattr(Ventana, "_confirmar_salida", lambda _: True)
     assert banco.ventana.close()
     assert total_estudio(banco.almacen.tramos(1)) == m(3)
 
@@ -129,19 +190,94 @@ def test_reabrir_tras_un_cierre_brusco(qtbot, tmp_path):
     roto.empezar("Química")
     roto.pasar(m(7))
     nuevo = Banco(qtbot, tmp_path / "prueba.db")
-    assert nuevo.ventana.recuperada.isVisible()
-    assert "Química" in nuevo.ventana.recuperada.text()
-    assert nuevo.ventana.total_hoy.text() == "Hoy: 7 min"
+    inicio = nuevo.ventana.inicio
+    assert inicio.aviso.isVisible()
+    assert inicio.aviso.text().startswith("La sesión de Química se cortó.")
+    assert inicio.boton_diario.text() == "Diario · hoy 7 min"
     roto.almacen.cerrar()
     nuevo.almacen.cerrar()
 
 
-def test_los_ajustes_se_guardan_y_no_cambian_en_marcha(banco, qtbot):
-    dialogo = DialogoAjustes(banco.control.config)
-    qtbot.addWidget(dialogo)
-    dialogo.cajas["bloque"].setValue(50)
-    dialogo.ciclo.setValue(3)
-    banco.control.cambiar_config(dialogo.config())
+def test_recuerda_horas_y_asignatura_al_volver_a_abrir(banco, qtbot):
+    banco.empezar("Física", minutos=240)
+    banco.terminar_y_guardar()
+    banco.reloj.avanzar(m(1))
+    banco.empezar("Química", minutos=90)
+    banco.terminar_y_guardar()
+    otra = Ventana(Control(banco.almacen, banco.reloj))
+    qtbot.addWidget(otra)
+    assert otra.inicio.horas.text() == "1 h 30 min"
+    assert fichas(otra.inicio) == (["Química", "Física"], ["Química"])
+
+
+def test_el_plan_se_ve_antes_de_empezar(banco):
+    inicio = banco.ventana.inicio
+    banco.horas(240)
+    # 10 bloques, 7 descansos de 5 y 2 de 15: 305 min desde las 12:00 UTC.
+    assert inicio.previsto.text().startswith("10 bloques · terminas a las ")
+    fin = (datetime(2027, 1, 13, 12, 0, tzinfo=UTC) + m(305)).astimezone()
+    assert inicio.previsto.text().endswith(f"{fin:%H:%M}")
+    banco.horas(0)
+    assert inicio.horas.text() == "Libre"
+
+
+def test_quitar_una_asignatura_conserva_lo_estudiado(banco):
+    inicio = banco.ventana.inicio
+    banco.empezar("I&D <b>")
+    banco.pasar(m(10))
+    banco.terminar_y_guardar()
+    banco.asignatura("Física")
+    inicio._crear()
+    assert fichas(inicio)[1] == ["Física"]
+    inicio.quitar("I&D <b>")
+    assert fichas(inicio) == (["Física"], ["Física"])
+    banco.ventana.abrir_diario()
+    assert banco.ventana.diario.lineas() == [("I&D <b>", "10 min")]
+
+
+def test_mirar_los_ajustes_no_borra_lo_escrito(banco):
+    inicio = banco.ventana.inicio
+    for nombre in ("Física", "Química"):
+        banco.asignatura(nombre)
+        inicio._crear()
+    inicio._elegir("Física")
+    inicio.objetivo.setText("Tema 3")
+    inicio.ajustes.emit()
+    assert banco.pantalla is banco.ventana.ajustes
+    banco.ventana.ajustes.volver.emit()
+    assert inicio.objetivo.text() == "Tema 3"
+    assert fichas(inicio)[1] == ["Física"]
+
+
+def test_el_diario_filtra_por_dia(banco, qtbot):
+    v = banco.ventana
+    banco.empezar("Física")
+    banco.pasar(m(20))
+    banco.terminar_y_guardar()
+    banco.reloj.avanzar(m(24 * 60))
+    banco.empezar("Química")
+    banco.pasar(m(15))
+    banco.terminar_y_guardar()
+    v.inicio.boton_diario.click()
+    diario = v.diario
+    assert (diario.titulo.text(), diario.total.text()) == ("ESTA SEMANA", "35 min")
+    assert diario.lineas() == [("Física", "20 min"), ("Química", "15 min")]
+    # El 13 de enero de 2027 es miércoles: tercera columna.
+    punto = diario.barras.rect().center()
+    punto.setX(round(diario.barras.width() * 2.5 / 7))
+    qtbot.mouseClick(diario.barras, Qt.MouseButton.LeftButton, pos=punto)
+    assert (diario.titulo.text(), diario.total.text()) == ("MIÉRCOLES 13 ENE", "20 min")
+    assert diario.lineas() == [("Física", "20 min")]
+    qtbot.mouseClick(diario.barras, Qt.MouseButton.LeftButton, pos=punto)
+    assert diario.titulo.text() == "ESTA SEMANA"
+
+
+def test_los_ajustes_se_guardan_al_tocarlos_y_no_cambian_en_marcha(banco):
+    ajustes = banco.ventana.ajustes
+    for _ in range(5):
+        ajustes.pasos["bloque"].mas.click()
+    ajustes.pasos["bloques_por_ciclo"].menos.click()
+    assert ajustes.valores["bloque"].text() == "50 min"
     leida = Control(banco.almacen, banco.reloj).config
     assert leida == Config(bloque=m(50), bloques_por_ciclo=3)
     banco.empezar()
@@ -149,29 +285,29 @@ def test_los_ajustes_se_guardan_y_no_cambian_en_marcha(banco, qtbot):
         banco.control.cambiar_config(Config())
 
 
-def test_el_descanso_largo_cuenta_bloques_de_sesiones_del_mismo_dia(banco, monkeypatch):
-    responder_cierre(monkeypatch)
+def test_el_descanso_largo_cuenta_bloques_de_sesiones_del_mismo_dia(banco):
     for _ in range(3):
         banco.empezar()
         banco.pasar(m(25))
-        banco.ventana.boton_terminar.click()
+        banco.terminar_y_guardar()
     banco.empezar("Química")
     banco.pasar(m(25))
-    assert banco.ventana.boton_principal.text() == "Descansar 15 min"
+    assert banco.ventana.marcha.principal.text() == "Descansar 15 min"
 
 
-def test_el_dialogo_de_cierre_acepta_y_calcula(qtbot):
-    dialogo = DialogoCierre(m(90), "Tema 3")
-    qtbot.addWidget(dialogo)
-    dialogo.recorte_min.setValue(30)
-    assert dialogo.resumen.text() == "Estudio: 1 h"
-    dialogo.opciones[Resultado.CONSEGUIDO].setChecked(True)
-    dialogo.accept()
-    assert (dialogo.result(), dialogo.recorte, dialogo.resultado) == (
-        QDialog.DialogCode.Accepted,
-        m(30),
-        Resultado.CONSEGUIDO,
-    )
+def test_con_muchas_asignaturas_se_puede_empezar_igual(banco, qtbot):
+    inicio = banco.ventana.inicio
+    for i in range(20):
+        banco.asignatura(f"Asignatura número {i}")
+        inicio._crear()
+        # Sin cambiar el tamaño de la ventana: la lista tiene que crecer sola.
+        qtbot.wait(5)
+        ultima = inicio.fichas.itemAt(inicio.fichas.count() - 1).widget()
+        assert ultima.geometry().bottom() < inicio.objetivo.geometry().top()
+    banco.ventana.resize(banco.ventana.minimumSize())
+    qtbot.wait(5)
+    assert inicio.boton_empezar.height() == 64
+    assert inicio.boton_diario.geometry().bottom() < inicio.height()
 
 
 def test_textos():
@@ -179,3 +315,4 @@ def test_textos():
     assert reloj(timedelta(seconds=59.2)) == "00:59"
     assert reloj(m(62)) == "1:02:00"
     assert [largo(m(x)) for x in (0, 45, 60, 135)] == ["0 min", "45 min", "1 h", "2 h 15 min"]
+    assert dia_corto(datetime(2027, 1, 16).date()) == "Sábado 16 ene"

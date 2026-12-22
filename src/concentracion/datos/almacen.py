@@ -60,10 +60,18 @@ class Almacen:
     # Asignaturas
 
     def asignaturas(self) -> list[Asignatura]:
+        """Las que están en uso, primero la última que se ha estudiado."""
         filas = self._con.execute(
-            "SELECT id, nombre FROM asignatura WHERE NOT archivada ORDER BY clave"
+            "SELECT a.id, a.nombre FROM asignatura a LEFT JOIN sesion s ON s.asignatura_id = a.id"
+            " WHERE NOT a.archivada GROUP BY a.id"
+            " ORDER BY COALESCE(MAX(s.inicio), 0) DESC, a.clave"
         )
         return [Asignatura(*fila) for fila in filas]
+
+    def archivar_asignatura(self, nombre: str) -> None:
+        """La quita de la lista. Lo estudiado se conserva y vuelve si se crea otra vez."""
+        with self._con:
+            self._con.execute("UPDATE asignatura SET archivada = 1 WHERE nombre = ?", (nombre,))
 
     def asignatura(self, nombre: str) -> Asignatura:
         """Devuelve la asignatura con ese nombre o la crea, sin distinguir mayúsculas."""

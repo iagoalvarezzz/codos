@@ -18,6 +18,9 @@ concentracion = "concentracion.__main__:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"concentracion.ui" = ["recursos/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Un diálogo modal olvidado bloquearía las pruebas para siempre.

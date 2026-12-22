@@ -10,12 +10,16 @@ from .control import Control
 from .datos.almacen import Almacen
 from .datos.esquema import EsquemaMasNuevo
 from .dominio.reloj import RelojSistema
+from .ui.estilo import cargar_fuentes, texto
 from .ui.ventana import Ventana
 
 
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Concentracion")
+    app.setStyle("Fusion")
+    cargar_fuentes()
+    app.setFont(texto())
     traductor = QTranslator(app)
     ruta_qt = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
     if traductor.load(QLocale(QLocale.Language.Spanish), "qtbase", "_", ruta_qt):

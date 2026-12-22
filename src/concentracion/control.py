@@ -42,6 +42,24 @@ class Control:
     def asignaturas(self) -> list[str]:
         return [a.nombre for a in self._almacen.asignaturas()]
 
+    def nueva_asignatura(self, nombre: str) -> str:
+        return self._almacen.asignatura(nombre).nombre
+
+    def quitar_asignatura(self, nombre: str) -> None:
+        self._almacen.archivar_asignatura(nombre)
+
+    @property
+    def previsto(self) -> timedelta | None:
+        """Las horas elegidas la última vez. None es estudiar sin límite."""
+        minutos = int(self._almacen.ajuste("previsto_min") or 120)
+        return timedelta(minutes=minutos) if minutos > 0 else None
+
+    @previsto.setter
+    def previsto(self, valor: timedelta | None) -> None:
+        # -1 y no 0, para no confundirlo con un ajuste que nunca se guardó.
+        minutos = -1 if valor is None else round(valor.total_seconds() / 60)
+        self._almacen.guardar_ajustes({"previsto_min": str(minutos)})
+
     def ciclo_inicial(self) -> int:
         """Bloques que ya cuentan para el descanso largo, si son de hoy."""
         if self._ciclo and self._ciclo[0] == dia_de(self.ahora().utc):
