@@ -143,6 +143,8 @@ Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansa
 
 ## 8. Asuntos para fases posteriores
 
+Los tres primeros están resueltos en `PLAN_FASE2.md`.
+
 - **Antes de la fase 2, caducidad.** La tabla de límites dice que, si se mata la app durante un bloque, el bloqueo dura hasta el final previsto. En un bloque de 50 minutos pueden ser 49. El criterio de aceptación dice «10 minutos como máximo, o al final previsto», que se lee de otra forma. Conviene separarlo en dos criterios.
 - **Antes de la fase 2, pausa.** No está escrito si el bloqueo sigue durante la pausa. Si se levanta sin límite, un clic basta para saltárselo.
 - **Antes de la fase 2, extensión.** Sin publicarla en la tienda, se instala con el modo de desarrollador y se quita con un enlace en la misma página [7]. Falta en la tabla de límites.

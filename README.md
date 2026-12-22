@@ -10,7 +10,7 @@ Aplicación de Windows para estudiar en bloques. Tú decides cuándo empieza el 
 
 Las capturas llevan datos de ejemplo.
 
-Estado: fase 1 construida. Reparte bloques y descansos, deja retrasar el descanso, avisa desde la bandeja y guarda lo estudiado por asignatura. Aún no bloquea webs ni programas.
+Estado: fases 1 y 2 construidas. Reparte bloques y descansos, deja retrasar el descanso, bloquea en Edge las webs que elijas y guarda lo estudiado por asignatura. Aún no bloquea programas.
 
 ## Cómo se usa
 
@@ -32,6 +32,22 @@ Atajos, que se cambian en **Ajustes** y funcionan desde cualquier programa:
 
 Si pasas 30 minutos o más sin tocar el teclado ni el ratón, al terminar te ofrece quitar ese rato. No quita nada por su cuenta. Solo mira cuánto hace de la última pulsación o movimiento, no qué teclas pulsas.
 
+### Bloquear webs
+
+1. En **Ajustes**, **Webs bloqueadas**, **Cambiar**, toca una sugerencia o escribe una dirección.
+2. Pulsa **Conectar** y sigue los pasos. Se hace una vez: hay que activar el modo de desarrollador de Edge y cargar la extensión que prepara la aplicación.
+
+<p>
+  <img src="docs/webs.png" width="260" alt="Lista de webs bloqueadas, sugerencias y pasos para conectar con Edge">
+  <img src="docs/bloqueada.png" width="420" alt="Página negra con el nombre de la web bloqueada y la hora del descanso">
+</p>
+
+Las webs se bloquean enteras mientras estudias, también en pausa, y quedan libres en el descanso. Con una sesión en marcha no se puede cambiar la lista. El cierre y el diario muestran cuántas veces has intentado abrir cada una.
+
+La extensión no lee las páginas que visitas. Solo funciona en Edge y en los perfiles donde la instales. Edge avisará de vez en cuando de que tienes una extensión en modo de desarrollador: si la desactivas, no se bloquea nada y la aplicación lo indica.
+
+Si la aplicación se cierra de golpe, el bloqueo se levanta solo en 10 minutos como máximo.
+
 Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. Lo que ya has estudiado sigue en el diario.
 
 ## Probarla
@@ -50,11 +66,13 @@ pytest -v
 python -m concentracion
 ```
 
+`tests/test_edge.py` abre un navegador real: Edge en Windows, o Chromium en `/opt/pw-browsers/chromium` en Linux. Si no lo encuentra, se omite.
+
 Las pruebas de `tests/test_windows.py` llaman a Windows de verdad: solo se ejecutan allí y con la variable `QT_QPA_PLATFORM` puesta a `windows`.
 
 El icono se dibuja con `python empaquetado/hacer_icono.py`.
 
-La especificación está en `SPEC.md` y las decisiones y el estado de cada paso, en `PLAN_FASE1.md`.
+La especificación está en `SPEC.md` y las decisiones de cada fase, en `PLAN_FASE1.md` y `PLAN_FASE2.md`.
 
 ## Diseño y licencias de terceros
 
