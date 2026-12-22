@@ -22,7 +22,7 @@ from concentracion.datos.almacen import Almacen
 from concentracion.dominio.programas import Programa, es_del_sistema
 from concentracion.dominio.reloj import RelojSistema
 from concentracion.sistema import programas
-from concentracion.sistema.dll import user32
+from concentracion.sistema.dll import kernel32, user32
 from concentracion.sistema.windows import SistemaWindows
 from concentracion.ui.ventana import Ventana
 
@@ -131,7 +131,7 @@ def rutas_con_ventana():
     return encontradas
 
 
-def test_lo_que_es_de_windows_ni_se_ve_ni_se_cierra(abrir):
+def test_lo_que_es_de_windows_ni_se_ve_ni_se_cierra(abrir, monkeypatch):
     abrir()
     carpeta = Path(programas.WINDOWS)
     bloc = subprocess.Popen([carpeta / "System32" / "notepad.exe"])
@@ -141,13 +141,28 @@ def test_lo_que_es_de_windows_ni_se_ve_ni_se_cierra(abrir):
         vistos = {p.exe for p in programas.abiertos({"notepad.exe", "explorer.exe", "lsass.exe"})}
         assert EXE in vistos
         assert not vistos & {"notepad.exe", "explorer.exe", "lsass.exe"}
-        antes = programas._procesos({"explorer.exe", "svchost.exe", "lsass.exe"})
+        # Las dos llamadas que cierran algo no llegan a hacerse. Mirar si siguen vivos no basta
+        # con los servicios: Windows los termina solo cuando no los necesita.
+        with monkeypatch.context() as espia:
+            llamadas = []
+            espia.setattr(user32, "PostMessageW", lambda *_: llamadas.append("pedir") or 1)
+            espia.setattr(kernel32, "TerminateProcess", lambda *_: llamadas.append("forzar") or 1)
+            for exe in ("notepad.exe", "explorer.exe", "svchost.exe"):
+                assert programas._procesos({exe})
+                programas.pedir_cierre(exe)
+                programas.forzar_cierre(exe)
+            assert llamadas == []
+            programas.pedir_cierre(EXE)
+            programas.forzar_cierre(EXE)
+            assert llamadas == ["pedir", "forzar"]
+        # Y ahora de verdad.
+        antes = programas._procesos({"explorer.exe"})
         for exe in ("notepad.exe", "explorer.exe"):
             programas.pedir_cierre(exe)
             programas.forzar_cierre(exe)
         time.sleep(1)
         assert bloc.poll() is None
-        assert set(antes) <= set(programas._procesos({"explorer.exe", "svchost.exe", "lsass.exe"}))
+        assert set(antes) <= set(programas._procesos({"explorer.exe"}))
     finally:
         bloc.kill()
 
