@@ -192,6 +192,18 @@ def test_conectar_con_edge(banco, qtbot):
     assert not webs.aviso.isVisible()
 
 
+def test_si_no_se_puede_preparar_la_conexion_lo_dice(banco, monkeypatch):
+    def negar():
+        raise PermissionError(13, "Acceso denegado")
+
+    monkeypatch.setattr(banco.sistema, "conectar_edge", negar)
+    webs = abrir_webs(banco)
+    webs.conectar.click()
+    assert webs.aviso.text() == "No se ha podido preparar la conexión: Acceso denegado"
+    assert webs.conectar.isVisible() and not webs.pasos.isVisible()
+    assert not banco.control.preferencia("edge")
+
+
 def test_dice_si_se_esta_bloqueando_de_verdad(banco):
     inicio, marcha = banco.ventana.inicio, banco.ventana.marcha
     assert not inicio.webs.isVisible()

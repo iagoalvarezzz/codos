@@ -161,8 +161,13 @@ class Webs(QWidget):
         self.aviso.setVisible(bool(aviso))
 
     def _conectar(self) -> None:
+        try:
+            self.carpeta = str(self._sistema.conectar_edge())
+        except OSError as error:
+            self.aviso.setText(f"No se ha podido preparar la conexión: {error.strerror or error}")
+            self.aviso.show()
+            return
         self._control.guardar_preferencia("edge", "1")
-        self.carpeta = str(self._sistema.conectar_edge())
         self._guia = True
         self.pintar_conexion()
         # Con una lista larga, los pasos quedan por debajo de lo que se ve.

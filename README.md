@@ -56,6 +56,8 @@ Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. 
 2. Descomprime el zip entero y abre `Concentracion.exe`. No necesita Python.
 3. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
 
+Para actualizarla, cierra la aplicación y descomprime la versión nueva en otra carpeta. Si prefieres usar la misma, cierra también Edge: mientras está abierto usa `Concentracion.exe` para comunicarse con ella y Windows no deja sustituirlo. Tus datos y la extensión se conservan.
+
 Los datos están en `%LOCALAPPDATA%\Concentracion\concentracion.db`. Para hacer una copia de seguridad, cierra la aplicación y copia ese archivo.
 
 ## Desarrollo
