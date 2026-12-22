@@ -10,7 +10,7 @@ Aplicación de Windows para estudiar en bloques. Tú decides cuándo empieza el 
 
 Las capturas llevan datos de ejemplo.
 
-Estado: fases 1 a 3 construidas. Reparte bloques y descansos, deja retrasar el descanso, bloquea en Edge las webs que elijas, cierra los programas que te distraen y guarda lo estudiado por asignatura.
+Estado: las cuatro fases de la especificación están construidas. Reparte bloques y descansos, deja retrasar el descanso, bloquea en Edge las webs que elijas, cierra los programas que te distraen y guarda lo estudiado por asignatura.
 
 ## Cómo se usa
 
@@ -18,9 +18,9 @@ Estado: fases 1 a 3 construidas. Reparte bloques y descansos, deja retrasar el d
 2. Toca la asignatura y pulsa **Empezar**. La ventana se pone negra mientras estudias.
 3. Al cumplirse el bloque suena un aviso y el tiempo sigue contando. Descansa cuando quieras: el descanso se alarga según lo que lleves.
 4. Al terminar puedes quitar minutos del final si te despistaste.
-5. En **Diario**, las flechas pasan de una semana a otra y al tocar una barra se ve ese día.
+5. En **Diario**, las flechas pasan de una semana a otra y al tocar una barra se ve ese día. **Exportar** guarda todo en un archivo CSV para Excel. Si pones un objetivo semanal en **Ajustes**, ahí ves cuánto te falta.
 
-Si cierras la ventana con una sesión en marcha, sigue contando: queda un mini contador en pantalla y un icono junto al reloj. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**. En **Ajustes** puedes hacer que se abra con Windows, ya escondida en ese icono.
+Si cierras la ventana con una sesión en marcha, sigue contando: queda un mini contador en pantalla y un icono junto al reloj. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**. En **Ajustes**, **Más ajustes**, puedes hacer que se abra con Windows, ya escondida en ese icono.
 
 Si pasas 30 minutos o más sin tocar el teclado ni el ratón, al terminar te ofrece quitar ese rato. No quita nada por su cuenta. Solo mira cuánto hace de la última pulsación o movimiento, no qué teclas pulsas.
 
@@ -55,6 +55,21 @@ En **Ajustes**, **Programas**, **Cambiar**, toca los que quieras de «Abiertos a
 
 En el descanso puedes abrirlos. La lista tampoco se cambia con una sesión en marcha. A los programas que abras como administrador no se les puede pedir que se cierren: si pasa, la aplicación te lo dirá.
 
+### Ajustes distintos para una asignatura
+
+En **Ajustes**, junto a **General**, pulsa **+** y elige la asignatura. Desde entonces tiene sus propias duraciones, webs y programas, y se usan al elegirla en el inicio. Las demás siguen con los generales. La opción aparece cuando tienes al menos dos asignaturas.
+
+### Modo estricto
+
+<p>
+  <img src="docs/ajustes.png" width="260" alt="Ajustes con el perfil General elegido y el modo estricto activado">
+  <img src="docs/salida.png" width="260" alt="¿Terminar antes de tiempo? Cuenta atrás de 38 segundos y la frase que hay que escribir">
+</p>
+
+Se activa en **Ajustes**. Para terminar antes de cumplir las horas que elegiste hay que esperar un minuto y escribir una frase. En «Libre» cuenta el bloque: cuando acaba, sales sin más.
+
+Es un obstáculo, no un candado. Siempre puedes apagar el PC o terminar la aplicación desde el Administrador de tareas, y lo estudiado se conserva.
+
 ### Otras cosas
 
 Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. Lo que ya has estudiado sigue en el diario.
@@ -83,7 +98,7 @@ Las pruebas de `tests/test_windows.py` y `tests/test_programas_windows.py` llama
 
 El icono se dibuja con `python empaquetado/hacer_icono.py`.
 
-La especificación está en `SPEC.md` y las decisiones de cada fase, en `PLAN_FASE1.md`, `PLAN_FASE2.md` y `PLAN_FASE3.md`.
+La especificación está en `SPEC.md` y las decisiones de cada fase, en `PLAN_FASE1.md`, `PLAN_FASE2.md`, `PLAN_FASE3.md` y `PLAN_FASE4.md`.
 
 ## Diseño y licencias de terceros
 

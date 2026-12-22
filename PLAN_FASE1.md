@@ -137,13 +137,13 @@ Comportamiento decidido al construir el paso 4:
 - [ ] Dejarlo en marcha 35 minutos, volver y cerrar: sugiere recortar justo ese rato.
 - [ ] Suspender 10 minutos desde el menú Inicio (y cerrando la tapa, si es un portátil): no suman.
 - [ ] Matar la app desde el Administrador de tareas a mitad de bloque: al reabrir faltan 15 segundos como máximo.
-- [ ] Los atajos responden con Edge a pantalla completa y, al guardar una nota, vuelves a Edge.
+- [ ] Al guardar una nota desde el menú del icono, vuelves a Edge.
 - [ ] Con la ventana cerrada, el mini contador se ve encima de otros programas y el icono está junto al reloj.
 - [ ] El ejecutable arranca en una cuenta de Windows sin Python.
 
 ## 8. Asuntos para fases posteriores
 
-Los tres primeros están resueltos en `PLAN_FASE2.md` y el de la fase 3, en `PLAN_FASE3.md`.
+Los tres primeros están resueltos en `PLAN_FASE2.md`, el de la fase 3 en `PLAN_FASE3.md` y el de la fase 4 en `PLAN_FASE4.md`.
 
 - **Antes de la fase 2, caducidad.** La tabla de límites dice que, si se mata la app durante un bloque, el bloqueo dura hasta el final previsto. En un bloque de 50 minutos pueden ser 49. El criterio de aceptación dice «10 minutos como máximo, o al final previsto», que se lee de otra forma. Conviene separarlo en dos criterios.
 - **Antes de la fase 2, pausa.** No está escrito si el bloqueo sigue durante la pausa. Si se levanta sin límite, un clic basta para saltárselo.
