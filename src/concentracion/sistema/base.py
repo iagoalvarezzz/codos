@@ -1,9 +1,12 @@
 """Interfaz con el sistema operativo. Esta versión no hace nada."""
 
+from collections.abc import Collection
 from datetime import timedelta
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QStandardPaths, Signal
+
+from ..dominio.programas import Programa
 
 
 def carpeta_datos() -> Path:
@@ -20,6 +23,7 @@ class Sistema(QObject):
     hay_atajos = False
     hay_arranque = False
     hay_edge = False
+    hay_programas = False
 
     def sin_entrada(self) -> timedelta | None:
         """Tiempo desde la última pulsación o movimiento. None si no se puede saber."""
@@ -44,6 +48,25 @@ class Sistema(QObject):
 
     def activar_ventana(self, ventana: int) -> None:
         """Devuelve el foco a la ventana que lo tenía."""
+
+    def programas_abiertos(self, sin_ventana: Collection[str] = ()) -> list[Programa]:
+        """Los que tienen ventana y, de `sin_ventana`, también los que siguen escondidos.
+
+        Nunca incluye lo que es de Windows ni esta aplicación.
+        """
+        return []
+
+    def pedir_cierre(self, exe: str) -> bool:
+        """Como pulsar la X: el programa puede preguntar si guardar. False si no se permite."""
+        return True
+
+    def forzar_cierre(self, exe: str) -> bool:
+        """Termina el programa y se pierde lo que no estuviera guardado."""
+        return True
+
+    def navegadores(self) -> list[Programa]:
+        """Los instalados, menos Edge."""
+        return []
 
     def arranca_con_windows(self) -> bool:
         return False

@@ -7,15 +7,19 @@ Python cada movimiento de ratón de las ventanas visibles.
 import ctypes
 import sys
 import winreg
+from collections.abc import Collection
 from ctypes import wintypes
 from datetime import timedelta
 from pathlib import Path
 
 from PySide6.QtWidgets import QWidget
 
+from ..dominio.programas import Programa
 from ..edge import PUENTE
 from ..edge.instalar import copiar_extension, escribir_manifiesto
+from . import programas
 from .base import Sistema, carpeta_datos
+from .dll import declarar, kernel32, user32
 
 WM_POWERBROADCAST = 0x0218
 PBT_APMSUSPEND = 0x0004
@@ -36,22 +40,15 @@ CLAVE_ARRANQUE = r"Software\Microsoft\Windows\CurrentVersion\Run"
 NOMBRE_ARRANQUE = "Concentracion"
 CLAVE_PUENTE = rf"Software\Microsoft\Edge\NativeMessagingHosts\{PUENTE}"
 
-user32 = ctypes.WinDLL("user32", use_last_error=True)
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-
 
 class LASTINPUTINFO(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 
 
-def _declarar(funcion, resultado, *argumentos) -> None:
-    funcion.restype, funcion.argtypes = resultado, argumentos
-
-
-_declarar(user32.GetLastInputInfo, wintypes.BOOL, ctypes.POINTER(LASTINPUTINFO))
-_declarar(kernel32.GetTickCount, wintypes.DWORD)
-_declarar(kernel32.SetThreadExecutionState, wintypes.DWORD, wintypes.DWORD)
-_declarar(
+declarar(user32.GetLastInputInfo, wintypes.BOOL, ctypes.POINTER(LASTINPUTINFO))
+declarar(kernel32.GetTickCount, wintypes.DWORD)
+declarar(kernel32.SetThreadExecutionState, wintypes.DWORD, wintypes.DWORD)
+declarar(
     user32.RegisterHotKey,
     wintypes.BOOL,
     wintypes.HWND,
@@ -59,9 +56,9 @@ _declarar(
     wintypes.UINT,
     wintypes.UINT,
 )
-_declarar(user32.UnregisterHotKey, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
-_declarar(user32.GetKeyboardLayout, wintypes.HKL, wintypes.DWORD)
-_declarar(
+declarar(user32.UnregisterHotKey, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
+declarar(user32.GetKeyboardLayout, wintypes.HKL, wintypes.DWORD)
+declarar(
     user32.ToUnicodeEx,
     ctypes.c_int,
     wintypes.UINT,
@@ -72,18 +69,10 @@ _declarar(
     wintypes.UINT,
     wintypes.HKL,
 )
-_declarar(user32.GetForegroundWindow, wintypes.HWND)
-_declarar(user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
-_declarar(user32.FindWindowW, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR)
-_declarar(user32.AllowSetForegroundWindow, wintypes.BOOL, wintypes.DWORD)
-_declarar(
-    user32.PostMessageW,
-    wintypes.BOOL,
-    wintypes.HWND,
-    wintypes.UINT,
-    wintypes.WPARAM,
-    wintypes.LPARAM,
-)
+declarar(user32.GetForegroundWindow, wintypes.HWND)
+declarar(user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
+declarar(user32.FindWindowW, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR)
+declarar(user32.AllowSetForegroundWindow, wintypes.BOOL, wintypes.DWORD)
 
 
 class _Receptor(QWidget):
@@ -110,6 +99,7 @@ def separar(combinacion: str) -> tuple[int, int]:
 
 class SistemaWindows(Sistema):
     hay_atajos = True
+    hay_programas = True
 
     def __init__(self) -> None:
         super().__init__()
@@ -186,6 +176,20 @@ class SistemaWindows(Sistema):
     def activar_ventana(self, ventana: int) -> None:
         if ventana:
             user32.SetForegroundWindow(ventana)
+
+    # Programas
+
+    def programas_abiertos(self, sin_ventana: Collection[str] = ()) -> list[Programa]:
+        return programas.abiertos(sin_ventana)
+
+    def pedir_cierre(self, exe: str) -> bool:
+        return programas.pedir_cierre(exe)
+
+    def forzar_cierre(self, exe: str) -> bool:
+        return programas.forzar_cierre(exe)
+
+    def navegadores(self) -> list[Programa]:
+        return programas.navegadores()
 
     # Arranque
 
