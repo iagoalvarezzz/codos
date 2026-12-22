@@ -58,6 +58,12 @@ def intentar(exe):
     from concentracion.sistema import programas
 
     visto = exe in {p.exe for p in programas.abiertos()}
+    for pid in programas._procesos({exe}):  # DIAGNOSTICO
+        asa = programas.kernel32.OpenProcess(0x1001, False, pid)
+        error = ctypes.get_last_error()
+        solo = programas.kernel32.OpenProcess(0x1, False, pid)
+        print("pid", pid, "asa", asa, "error", error, "solo", solo, ctypes.get_last_error(), programas._ruta(pid), file=sys.stderr)
+    print(subprocess.run(["whoami", "/groups", "/priv"], capture_output=True, text=True).stdout, file=sys.stderr)
     print(json.dumps([visto, programas.pedir_cierre(exe), programas.forzar_cierre(exe)]))
 
 

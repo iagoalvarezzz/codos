@@ -99,9 +99,11 @@ def test_con_algo_sin_guardar_pregunta_y_se_le_espera(abrir):
         time.sleep(0.5)
     assert user32.FindWindowW(None, "Sin guardar") == pregunta
     assert user32.IsWindowVisible(pregunta)
-    assert len(prueba.apuntado("cierre")) == 1
-    assert prueba.apuntado("respuesta-Yes") == prueba.apuntado("respuesta-No") == []
+    assert len(prueba.apuntado("cierre")) == 1 and not prueba.apuntado("respuesta")
     assert prueba.proceso.poll() is None and visto()
+    # Sin ese cuidado, el programa sí habría vuelto a preguntar.
+    user32.PostMessageW(user32.FindWindowW(None, "Programa de prueba"), programas.WM_CLOSE, 0, 0)
+    esperar(lambda: len(prueba.apuntado("cierre")) == 2)
 
 
 def test_escondido_junto_al_reloj(abrir):
@@ -163,7 +165,10 @@ def test_no_puede_con_uno_abierto_como_administrador(abrir):
     prueba = abrir()
     orden = [sys.executable, AQUI / "sonda_sin_permisos.py", EXE]
     sonda = subprocess.run(orden, capture_output=True, text=True, timeout=15)
-    print(sonda)
+    print(sonda.stdout, sonda.stderr)
+    time.sleep(0.5)
+    print("Sigue en marcha:", prueba.proceso.poll())
+    print(subprocess.run(["whoami", "/groups", "/priv"], capture_output=True, text=True).stdout)
     visto, pedir, forzar = json.loads(sonda.stdout)
     # Lo ve, pero Windows no deja pedirle el cierre ni terminarlo.
     assert visto and not pedir and not forzar
