@@ -185,6 +185,37 @@ class Almacen:
         with self._con:
             self._con.execute("UPDATE nota SET vista = 1 WHERE id = ?", (nota_id,))
 
+    # Webs
+
+    def webs(self) -> list[str]:
+        return [f[0] for f in self._con.execute("SELECT dominio FROM web ORDER BY dominio")]
+
+    def guardar_webs(self, webs: Iterable[str]) -> None:
+        with self._con:
+            self._con.execute("DELETE FROM web")
+            self._con.executemany("INSERT INTO web (dominio) VALUES (?)", [(w,) for w in webs])
+
+    def anotar_intento(self, sesion_id: int, hora: datetime, tipo: str, destino: str) -> None:
+        with self._con:
+            self._con.execute(
+                "INSERT INTO intento_bloqueado (sesion_id, hora, tipo, destino)"
+                " VALUES (?, ?, ?, ?)",
+                (sesion_id, _a_entero(hora), tipo, destino),
+            )
+
+    def intentos_entre(self, desde: datetime, hasta: datetime) -> list[tuple[datetime, str]]:
+        filas = self._con.execute(
+            "SELECT hora, destino FROM intento_bloqueado WHERE hora >= ? AND hora < ?",
+            (_a_entero(desde), _a_entero(hasta)),
+        )
+        return [(_a_fecha(hora), destino) for hora, destino in filas]
+
+    def intentos(self, sesion_id: int) -> list[str]:
+        filas = self._con.execute(
+            "SELECT destino FROM intento_bloqueado WHERE sesion_id = ?", (sesion_id,)
+        )
+        return [f[0] for f in filas]
+
     # Ajustes
 
     def ajuste(self, clave: str) -> str | None:

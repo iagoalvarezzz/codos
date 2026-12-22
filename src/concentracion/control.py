@@ -1,11 +1,13 @@
 """Une el motor con el almacén. No sabe nada de la interfaz."""
 
+from collections import Counter
 from collections.abc import Callable, Iterable
 from contextlib import suppress
 from datetime import date, datetime, timedelta
 
 from .ajustes import guardar_atajo, guardar_config, leer_atajos, leer_config
 from .datos.almacen import Almacen, Nota, Resultado
+from .dominio.bloqueo import Bloqueo, leer_web
 from .dominio.inactividad import UMBRAL, Ausencia, DetectorInactividad
 from .dominio.informes import dia_de, inicio_del_dia, totales
 from .dominio.motor import AccionNoPermitida, Aviso, Estado, Motor
@@ -33,6 +35,7 @@ class Control:
         self.asignatura = ""
         self.objetivo = ""
         self._sesion_id = 0
+        self._webs_sesion: tuple[str, ...] = ()
         self._guardado: tuple[Estado, timedelta] | None = None
         self._ciclo: tuple[datetime, int] | None = None
 
@@ -107,6 +110,7 @@ class Control:
         self._detector = DetectorInactividad()
         self._observar(ahora)
         self.motor, self.asignatura, self.objetivo = motor, ficha.nombre, objetivo.strip()
+        self._webs_sesion = tuple(self.webs)
         self._guardado = (motor.estado, ahora.mono)
 
     def actualizar(self) -> list[Aviso]:
@@ -171,16 +175,65 @@ class Control:
             return 0
         return max((self._lunes(self.ahora().utc) - self._lunes(primero)).days // 7, 0)
 
+    def _limites(self, atras: int) -> tuple[datetime, datetime]:
+        lunes = self._lunes(self.ahora().utc) - timedelta(weeks=atras)
+        return inicio_del_dia(lunes), inicio_del_dia(lunes + timedelta(days=7))
+
     def semana(self, atras: int = 0) -> tuple[list[date], dict[date, dict[str, timedelta]]]:
         """Los siete días de una semana, de lunes a domingo, y su estudio. 0 es la actual."""
-        lunes = self._lunes(self.ahora().utc) - timedelta(weeks=atras)
-        dias = [lunes + timedelta(days=i) for i in range(7)]
-        desde, hasta = inicio_del_dia(lunes), inicio_del_dia(lunes + timedelta(days=7))
+        desde, hasta = self._limites(atras)
+        dias = [dia_de(desde) + timedelta(days=i) for i in range(7)]
         tramos: list[tuple[str, Tramo]] = self._almacen.tramos_entre(desde, hasta)
         return dias, totales(tramos)
 
     def hoy(self) -> date:
         return dia_de(self.ahora().utc)
+
+    # Webs bloqueadas
+
+    @property
+    def webs(self) -> list[str]:
+        return self._almacen.webs()
+
+    def poner_web(self, escrito: str) -> str | None:
+        """La añade a la lista y devuelve su forma corta. None si no es una web."""
+        web = leer_web(escrito)
+        if web is not None:
+            self._cambiar_webs({*self.webs, web})
+        return web
+
+    def quitar_web(self, web: str) -> None:
+        self._cambiar_webs({*self.webs} - {web})
+
+    def _cambiar_webs(self, webs: set[str]) -> None:
+        if self.en_marcha:
+            raise AccionNoPermitida("Las webs solo se cambian con el temporizador parado")
+        self._almacen.guardar_webs(sorted(webs))
+
+    def bloqueo(self) -> Bloqueo:
+        """Lo que hay que bloquear en este momento."""
+        motor = self.motor
+        if motor is None or not motor.bloquea or not self._webs_sesion:
+            return Bloqueo()
+        ahora = self.ahora()
+        en_bloque = motor.estado is Estado.BLOQUE
+        hasta = ahora.utc + motor.contador(ahora) if en_bloque else None
+        return Bloqueo(True, self._webs_sesion, motor.estado.value, hasta)
+
+    def registrar_intento(self, web: str) -> None:
+        if self.motor is not None and self.motor.bloquea:
+            self._almacen.anotar_intento(self._sesion_id, self.ahora().utc, "web", web)
+
+    def intentos_sesion(self) -> Counter[str]:
+        return Counter(self._almacen.intentos(self._sesion_id))
+
+    def intentos_semana(self, atras: int = 0) -> dict[date, Counter[str]]:
+        """Veces que se ha intentado abrir cada web, por día."""
+        desde, hasta = self._limites(atras)
+        dias: dict[date, Counter[str]] = {}
+        for momento, web in self._almacen.intentos_entre(desde, hasta):
+            dias.setdefault(dia_de(momento), Counter())[web] += 1
+        return dias
 
     # Notas
 

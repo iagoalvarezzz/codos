@@ -50,6 +50,20 @@ MIGRACIONES = [
         vista INTEGER NOT NULL DEFAULT 0
     );
     """,
+    """
+    CREATE TABLE web (
+        id INTEGER PRIMARY KEY,
+        dominio TEXT NOT NULL UNIQUE
+    );
+    CREATE TABLE intento_bloqueado (
+        id INTEGER PRIMARY KEY,
+        sesion_id INTEGER NOT NULL REFERENCES sesion(id),
+        hora INTEGER NOT NULL,
+        tipo TEXT NOT NULL,
+        destino TEXT NOT NULL
+    );
+    CREATE INDEX intento_hora ON intento_bloqueado (hora);
+    """,
 ]
 
 

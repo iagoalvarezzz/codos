@@ -76,6 +76,12 @@ class Motor:
 
     # Consultas
 
+    @property
+    def bloquea(self) -> bool:
+        """Mientras se estudia y en sus pausas: si no, pausar bastaría para saltárselo."""
+        estado = self._antes_de_pausa if self.estado is Estado.PAUSA else self.estado
+        return estado in (Estado.BLOQUE, Estado.EXTRA)
+
     def estudiado(self, ahora: Instante) -> timedelta:
         return total_estudio(self.tramos) + self._estudio_abierto(ahora)
 
