@@ -20,7 +20,7 @@ Estado: fase 1 construida. Reparte bloques y descansos, deja retrasar el descans
 4. Al terminar puedes quitar minutos del final si te despistaste.
 5. En **Diario**, las flechas pasan de una semana a otra y al tocar una barra se ve ese día.
 
-Si cierras la ventana con una sesión en marcha, sigue contando: queda un mini contador en pantalla y un icono junto al reloj. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**.
+Si cierras la ventana con una sesión en marcha, sigue contando: queda un mini contador en pantalla y un icono junto al reloj. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**. En **Ajustes** puedes hacer que se abra con Windows, ya escondida en ese icono.
 
 Atajos, que se cambian en **Ajustes** y funcionan desde cualquier programa:
 
@@ -49,6 +49,8 @@ pip install -e ".[dev]"
 pytest -v
 python -m concentracion
 ```
+
+Las pruebas de `tests/test_windows.py` llaman a Windows de verdad: solo se ejecutan allí y con la variable `QT_QPA_PLATFORM` puesta a `windows`.
 
 El icono se dibuja con `python empaquetado/hacer_icono.py`.
 
