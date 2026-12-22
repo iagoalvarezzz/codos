@@ -18,4 +18,5 @@ pytest -v
 - La versión está en `pyproject.toml` y en `edge/extension/manifest.json`. Súbela en los dos al cambiar la extensión: así la aplicación pide a Edge que la recargue.
 - El total de estudio se calcula siempre desde los tramos y nunca se guarda aparte. Las pruebas lo comparan con un resultado conocido de antemano.
 - Nada se borra al recortar: el tiempo pasa a un tramo `descartado` que recuerda su tipo original.
+- Cada ejecución fallida en GitHub Actions le manda un correo al dueño del repositorio. Sube solo lo que ya pasa en local. Para probar algo que solo se ve en Windows, usa una rama temporal con `continue-on-error: true` en el trabajo: así la ejecución no cuenta como fallida. Lee el resultado en el registro, porque la marca saldrá verde igualmente.
 - Una fase cada vez. Cada paso acaba con las pruebas en verde y la lista de lo que hay que comprobar a mano en Windows.
