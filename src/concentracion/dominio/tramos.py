@@ -58,3 +58,19 @@ def descartar(tramos: Iterable[Tramo], desde: datetime, hasta: datetime) -> list
         if b < t.fin:
             resultado.append(replace(t, inicio=b))
     return resultado
+
+
+def descartar_final(tramos: Iterable[Tramo], cantidad: timedelta) -> list[Tramo]:
+    """Descarta los últimos `cantidad` de estudio, saltando pausas y descansos."""
+    tramos = list(tramos)
+    if cantidad <= timedelta(0) or not tramos:
+        return tramos
+    desde = tramos[0].inicio
+    for t in reversed(tramos):
+        if t.tipo not in ESTUDIO:
+            continue
+        if t.duracion >= cantidad:
+            desde = t.fin - cantidad
+            break
+        cantidad -= t.duracion
+    return descartar(tramos, desde, tramos[-1].fin)

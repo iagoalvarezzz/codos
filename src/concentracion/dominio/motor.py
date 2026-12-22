@@ -79,6 +79,14 @@ class Motor:
     def estudiado(self, ahora: Instante) -> timedelta:
         return total_estudio(self.tramos) + self._estudio_abierto(ahora)
 
+    def tramos_hasta(self, ahora: Instante) -> list[Tramo]:
+        """Los tramos cerrados y el que está en curso, cortado en este instante."""
+        abierto, duracion = self._abierto, self._transcurrido(ahora)
+        if abierto is None or duracion <= CERO:
+            return list(self.tramos)
+        en_curso = Tramo(abierto.tipo, abierto.inicio, abierto.inicio + duracion, self.bloque)
+        return [*self.tramos, en_curso]
+
     def restante(self, ahora: Instante) -> timedelta | None:
         """Estudio que falta para el objetivo, o None si no hay objetivo."""
         if self.objetivo is None:

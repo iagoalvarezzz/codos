@@ -54,7 +54,7 @@ temporizador-concentracion/
 │   │   ├── plan.py         reparto de horas en bloques y descansos
 │   │   ├── tramos.py       tramos, totales y recorte
 │   │   ├── inactividad.py  ausencias de teclado y ratón
-│   │   └── informes.py     totales por día y asignatura (paso 2)
+│   │   └── informes.py     totales por día y asignatura
 │   ├── datos/              SQLite y migraciones numeradas
 │   ├── sistema/            suspensión, atajos y arranque con Windows
 │   └── ui/                 ventana, bandeja, mini contador, nota rápida
@@ -96,14 +96,14 @@ Versiones: Python 3.13, PySide6 6.12 (admite de 3.10 a 3.15 [3]) y PyInstaller 6
 | nota | id, sesión, hora, texto, vista |
 | ajuste | clave, valor |
 
-Las horas se guardan en UTC junto con el desfase local. El archivo va en `%LOCALAPPDATA%`, fuera de las carpetas que OneDrive suele sincronizar. `perfil` e `intento_bloqueado` llegan en sus fases mediante migraciones.
+Las horas se guardan en UTC y el día se calcula con la zona horaria del equipo. El archivo va en `%LOCALAPPDATA%`, fuera de las carpetas que OneDrive suele sincronizar. `nota` y `ausencia` se crean en el paso 4, y `perfil` e `intento_bloqueado` en sus fases, mediante migraciones.
 
 ## 6. Pasos
 
 Cada paso termina con las pruebas en verde y su salida a la vista.
 
-1. **Reloj, motor y reparto de horas. Hecho.** 52 pruebas en verde, entre ellas 400 secuencias aleatorias de acciones en las que el total se compara con una cuenta independiente. Falta ejecutarlas en Windows.
-2. **Datos.** Pruebas: medianoche, cambio de hora del 28 de marzo de 2027, cierre brusco a mitad de bloque, recorte que abarca varios tramos.
+1. **Reloj, motor y reparto de horas. Hecho.** 52 pruebas en verde, entre ellas 400 secuencias aleatorias de acciones en las que el total se compara con una cuenta independiente. Pasan en Linux y en Windows.
+2. **Datos. Hecho.** Pruebas: medianoche, cambio de hora del 28 de marzo de 2027, cierre brusco a mitad de bloque, recorte que abarca varios tramos.
 3. **Ventana usable.** Asignatura, objetivo, horas previstas con hora de fin, botones, sonido, cierre con recorte y totales de hoy y de la semana. Desde aquí ya puedes estudiar con ella.
 4. **Integración con Windows.** Bandeja, mini contador, atajos, nota rápida, suspensión y registro de ausencias.
 5. **Ejecutable.** Carpeta de PyInstaller y arranque con Windows opcional.

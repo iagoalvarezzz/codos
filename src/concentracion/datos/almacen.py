@@ -1,0 +1,184 @@
+"""Lectura y escritura de sesiones.
+
+Las horas se guardan como microsegundos UTC enteros, para que lo leído sea idéntico a lo
+escrito. El tramo en curso se guarda cortado en el último instante conocido: si la
+aplicación muere, lo que hay en disco ya es una sesión válida.
+"""
+
+import sqlite3
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from enum import StrEnum
+from pathlib import Path
+
+from ..dominio.tramos import TipoTramo, Tramo
+from .esquema import migrar
+
+EPOCA = datetime(1970, 1, 1, tzinfo=UTC)
+MICRO = timedelta(microseconds=1)
+
+
+class Resultado(StrEnum):
+    CONSEGUIDO = "conseguido"
+    A_MEDIAS = "a_medias"
+    NO_CONSEGUIDO = "no_conseguido"
+
+
+@dataclass(frozen=True)
+class Asignatura:
+    id: int
+    nombre: str
+
+
+@dataclass(frozen=True)
+class SesionInterrumpida:
+    id: int
+    asignatura: str
+    inicio: datetime
+    fin: datetime
+
+
+def _a_entero(momento: datetime) -> int:
+    return (momento - EPOCA) // MICRO
+
+
+def _a_fecha(valor: int) -> datetime:
+    return EPOCA + valor * MICRO
+
+
+class Almacen:
+    def __init__(self, ruta: Path | str) -> None:
+        self._con = sqlite3.connect(ruta)
+        self._con.execute("PRAGMA foreign_keys = ON")
+        self._con.execute("PRAGMA journal_mode = WAL")
+        migrar(self._con)
+
+    def cerrar(self) -> None:
+        self._con.close()
+
+    # Asignaturas
+
+    def asignaturas(self) -> list[Asignatura]:
+        filas = self._con.execute(
+            "SELECT id, nombre FROM asignatura WHERE NOT archivada ORDER BY clave"
+        )
+        return [Asignatura(*fila) for fila in filas]
+
+    def asignatura(self, nombre: str) -> Asignatura:
+        """Devuelve la asignatura con ese nombre o la crea, sin distinguir mayúsculas."""
+        nombre = " ".join(nombre.split())
+        if not nombre:
+            raise ValueError("La asignatura necesita un nombre")
+        clave = nombre.casefold()
+        with self._con:
+            self._con.execute(
+                "INSERT INTO asignatura (nombre, clave) VALUES (?, ?)"
+                " ON CONFLICT (clave) DO UPDATE SET archivada = 0",
+                (nombre, clave),
+            )
+        fila = self._con.execute("SELECT id, nombre FROM asignatura WHERE clave = ?", (clave,))
+        return Asignatura(*fila.fetchone())
+
+    # Sesiones
+
+    def abrir_sesion(
+        self, asignatura_id: int, objetivo: str, previsto: timedelta | None, inicio: datetime
+    ) -> int:
+        with self._con:
+            cursor = self._con.execute(
+                "INSERT INTO sesion (asignatura_id, objetivo, previsto_us, inicio)"
+                " VALUES (?, ?, ?, ?)",
+                (
+                    asignatura_id,
+                    objetivo.strip(),
+                    None if previsto is None else previsto // MICRO,
+                    _a_entero(inicio),
+                ),
+            )
+        return cursor.lastrowid
+
+    def guardar_tramos(self, sesion_id: int, tramos: Iterable[Tramo]) -> None:
+        with self._con:
+            self._escribir_tramos(sesion_id, tramos)
+
+    def cerrar_sesion(
+        self, sesion_id: int, tramos: Iterable[Tramo], fin: datetime, resultado: Resultado | None
+    ) -> None:
+        with self._con:
+            self._escribir_tramos(sesion_id, tramos)
+            self._con.execute(
+                "UPDATE sesion SET fin = ?, resultado = ? WHERE id = ?",
+                (_a_entero(fin), resultado, sesion_id),
+            )
+
+    def tramos(self, sesion_id: int) -> list[Tramo]:
+        filas = self._con.execute(
+            "SELECT tipo, inicio, fin, bloque, original FROM tramo"
+            " WHERE sesion_id = ? ORDER BY orden",
+            (sesion_id,),
+        )
+        return [self._leer_tramo(*fila) for fila in filas]
+
+    def cerrar_interrumpidas(self) -> list[SesionInterrumpida]:
+        """Cierra las sesiones que quedaron abiertas en su último instante guardado."""
+        filas = self._con.execute(
+            "SELECT s.id, a.nombre, s.inicio, COALESCE(MAX(t.fin), s.inicio)"
+            " FROM sesion s JOIN asignatura a ON a.id = s.asignatura_id"
+            " LEFT JOIN tramo t ON t.sesion_id = s.id"
+            " WHERE s.fin IS NULL GROUP BY s.id ORDER BY s.id"
+        ).fetchall()
+        with self._con:
+            self._con.executemany(
+                "UPDATE sesion SET fin = ? WHERE id = ?", [(fin, i) for i, _, _, fin in filas]
+            )
+        return [SesionInterrumpida(i, n, _a_fecha(a), _a_fecha(b)) for i, n, a, b in filas]
+
+    def tramos_entre(self, desde: datetime, hasta: datetime) -> list[tuple[str, Tramo]]:
+        """Pares (asignatura, tramo) que tocan el intervalo, recortados a él."""
+        a, b = _a_entero(desde), _a_entero(hasta)
+        filas = self._con.execute(
+            "SELECT a.nombre, t.tipo, MAX(t.inicio, ?), MIN(t.fin, ?), t.bloque, t.original"
+            " FROM tramo t JOIN sesion s ON s.id = t.sesion_id"
+            " JOIN asignatura a ON a.id = s.asignatura_id"
+            " WHERE t.inicio < ? AND t.fin > ? ORDER BY t.inicio",
+            (a, b, b, a),
+        )
+        return [(nombre, self._leer_tramo(*resto)) for nombre, *resto in filas]
+
+    # Ajustes
+
+    def ajuste(self, clave: str) -> str | None:
+        fila = self._con.execute("SELECT valor FROM ajuste WHERE clave = ?", (clave,)).fetchone()
+        return fila[0] if fila else None
+
+    def guardar_ajustes(self, ajustes: dict[str, str]) -> None:
+        with self._con:
+            self._con.executemany(
+                "INSERT INTO ajuste (clave, valor) VALUES (?, ?)"
+                " ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor",
+                ajustes.items(),
+            )
+
+    # Interno
+
+    def _escribir_tramos(self, sesion_id: int, tramos: Iterable[Tramo]) -> None:
+        self._con.execute("DELETE FROM tramo WHERE sesion_id = ?", (sesion_id,))
+        self._con.executemany(
+            "INSERT INTO tramo (sesion_id, orden, bloque, tipo, original, inicio, fin)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [
+                (sesion_id, i, t.bloque, t.tipo, t.original, _a_entero(t.inicio), _a_entero(t.fin))
+                for i, t in enumerate(tramos)
+            ],
+        )
+
+    @staticmethod
+    def _leer_tramo(tipo: str, inicio: int, fin: int, bloque: int, original: str | None) -> Tramo:
+        return Tramo(
+            TipoTramo(tipo),
+            _a_fecha(inicio),
+            _a_fecha(fin),
+            bloque,
+            TipoTramo(original) if original else None,
+        )
