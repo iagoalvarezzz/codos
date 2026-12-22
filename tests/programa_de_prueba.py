@@ -5,13 +5,15 @@ pythonw programa_de_prueba.py REGISTRO [cierra | pregunta | se esconde]
 Apunta en REGISTRO cuándo aparece y cuándo le piden que se cierre.
 """
 
+import ctypes
 import sys
 import time
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 REGISTRO, AL_CERRAR = sys.argv[1], sys.argv[2]
+MB_YESNOCANCEL = 0x3
 
 
 def apuntar(que):
@@ -24,11 +26,18 @@ class Ventana(QWidget):
         apuntar("cierre")
         if AL_CERRAR == "pregunta":
             evento.ignore()
-            respuesta = QMessageBox.question(self, "Sin guardar", "¿Guardar los cambios?")
-            apuntar(f"respuesta-{respuesta.name}")
+            # Al salir de aquí: mientras tanto, Qt descartaría por su cuenta otro cierre.
+            QTimer.singleShot(0, self.preguntar)
         elif AL_CERRAR == "se esconde":
             evento.ignore()
             self.hide()
+
+    def preguntar(self):
+        # El cuadro de Windows, como el del Bloc de notas: a los suyos Qt también los protege.
+        ctypes.windll.user32.MessageBoxW(
+            int(self.winId()), "¿Guardar los cambios?", "Sin guardar", MB_YESNOCANCEL
+        )
+        apuntar("respuesta")
 
 
 app = QApplication([])

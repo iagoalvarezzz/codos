@@ -1,7 +1,8 @@
-"""Intenta cerrar un programa con los permisos de un doble clic y escribe qué ha pasado.
+"""Le pide a un programa que se cierre desde un proceso con menos permisos que él.
 
 GitHub Actions ejecuta todo como administrador. Este proceso renuncia a sus privilegios, baja su
-nivel de integridad y lanza otro igual, que ya nace así y es el que lo intenta.
+nivel de integridad y lanza otro igual, que ya nace así y es el que lo intenta. No sirve para saber
+si se puede forzar el cierre: eso depende además del grupo de administradores, que aquí conserva.
 """
 
 import ctypes
@@ -58,7 +59,7 @@ def intentar(exe):
     from concentracion.sistema import programas
 
     visto = exe in {p.exe for p in programas.abiertos()}
-    print(json.dumps([visto, programas.pedir_cierre(exe), programas.forzar_cierre(exe)]))
+    print(json.dumps([visto, programas.pedir_cierre(exe)]))
 
 
 if sys.argv[-1] == "ya":
