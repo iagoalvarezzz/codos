@@ -273,6 +273,16 @@ def test_terminar_quita_el_aviso(con_discord):
     assert banco.sistema.pedidos == []
 
 
+def test_salir_con_la_ventana_escondida_quita_el_aviso(con_discord):
+    banco = con_discord
+    banco.sistema.abrir_programa("Discord")
+    banco.empezar()
+    banco.ventana.hide()
+    assert banco.ventana.aviso.isVisible()
+    banco.ventana._acabar()
+    assert not banco.ventana.aviso.isVisible()
+
+
 def test_solo_permitidos(banco):
     banco.control.solo_permitidos = True
     banco.control.poner_programa(WORD)
@@ -378,9 +388,12 @@ def test_lo_que_se_abre_aparece_sin_volver_a_entrar(banco):
 
 def test_cada_modo_tiene_su_lista(banco):
     banco.sistema.programas = {"Discord": "cierra"}
+    banco.sistema.instalados = [Programa("opera.exe", "Opera")]
     banco.control.poner_programa(STEAM)
     p = abrir_programas(banco)
+    assert p.zona_navegadores.isVisible()
     p.modos[True].click()
+    assert not p.zona_navegadores.isVisible()  # con esta lista ya se cierran
     assert p.modos[True].isChecked() and not p.modos[False].isChecked()
     assert lineas(p) == [] and "no se cierra nada" in p.explicacion.text()
     p.abiertos.itemAt(0).widget().click()
