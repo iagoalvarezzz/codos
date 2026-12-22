@@ -39,6 +39,12 @@ class SesionInterrumpida:
     fin: datetime
 
 
+@dataclass(frozen=True)
+class Nota:
+    id: int
+    texto: str
+
+
 def _a_entero(momento: datetime) -> int:
     return (momento - EPOCA) // MICRO
 
@@ -160,6 +166,24 @@ class Almacen:
             "SELECT MIN(inicio) FROM tramo WHERE tipo IN ('bloque', 'extra')"
         ).fetchone()
         return None if fila[0] is None else _a_fecha(fila[0])
+
+    # Notas
+
+    def anotar(self, texto: str, hora: datetime, sesion_id: int | None) -> None:
+        with self._con:
+            self._con.execute(
+                "INSERT INTO nota (sesion_id, hora, texto) VALUES (?, ?, ?)",
+                (sesion_id, _a_entero(hora), texto),
+            )
+
+    def notas_pendientes(self) -> list[Nota]:
+        """Las que no se han marcado como vistas, también las de otras sesiones."""
+        filas = self._con.execute("SELECT id, texto FROM nota WHERE NOT vista ORDER BY hora, id")
+        return [Nota(*fila) for fila in filas]
+
+    def marcar_vista(self, nota_id: int) -> None:
+        with self._con:
+            self._con.execute("UPDATE nota SET vista = 1 WHERE id = ?", (nota_id,))
 
     # Ajustes
 

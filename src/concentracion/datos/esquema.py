@@ -41,6 +41,15 @@ MIGRACIONES = [
         valor TEXT NOT NULL
     ) WITHOUT ROWID;
     """,
+    """
+    CREATE TABLE nota (
+        id INTEGER PRIMARY KEY,
+        sesion_id INTEGER REFERENCES sesion(id),
+        hora INTEGER NOT NULL,
+        texto TEXT NOT NULL,
+        vista INTEGER NOT NULL DEFAULT 0
+    );
+    """,
 ]
 
 

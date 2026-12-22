@@ -1,6 +1,6 @@
 # Plan de la fase 1: temporizador y registro
 
-22 dic 2026 · Decisiones cerradas. Pasos 1 a 3 construidos y probados.
+22 dic 2026 · Decisiones cerradas. Fase 1 construida; faltan las comprobaciones a mano de la sección 7.
 
 Parte de `SPEC.md`. Donde difieran, manda este plan.
 
@@ -24,7 +24,7 @@ El tiempo se elige con − y + de media en media hora o se escribe: 47, 1:30, 2 
 
 Con 4 horas y los valores iniciales salen 9 bloques de 25 minutos y uno de 15, con 7 descansos de 5 y 2 de 15: 5 horas y 5 minutos en total.
 
-**D4.** Los avisos cada 30 minutos sustituyen a los de 50 y 90 de la especificación. Guardar solo la última actividad no sirve, porque al volver y mover el ratón esa hora pasa a ser la de la vuelta. La app anota cada ausencia de 30 minutos o más y al cerrar pregunta si la descuentas. Nunca descuenta por su cuenta, de modo que estudiar en papel o tocar un instrumento sigue contando.
+**D4.** Los avisos cada 30 minutos sustituyen a los de 50 y 90 de la especificación. Guardar solo la última actividad no sirve, porque al volver y mover el ratón esa hora pasa a ser la de la vuelta. La app anota cada ausencia de 30 minutos o más y al cerrar ofrece quitarla con un botón. Nunca descuenta por su cuenta, de modo que estudiar en papel o tocar un instrumento sigue contando.
 
 **D5.** Reglas para cualquier pantalla nueva:
 
@@ -106,11 +106,10 @@ Versiones: Python 3.13, PySide6 6.12 (admite de 3.10 a 3.15 [3]) y PyInstaller 6
 | asignatura | id, nombre único, archivada |
 | sesion | id, asignatura, objetivo, horas previstas, resultado, inicio, fin |
 | tramo | id, sesión, bloque, tipo, tipo original, inicio, fin |
-| ausencia | id, sesión, desde, hasta |
 | nota | id, sesión, hora, texto, vista |
 | ajuste | clave, valor |
 
-Las horas se guardan en UTC y el día se calcula con la zona horaria del equipo. El archivo va en `%LOCALAPPDATA%`, fuera de las carpetas que OneDrive suele sincronizar. `nota` y `ausencia` se crean en el paso 4, y `perfil` e `intento_bloqueado` en sus fases, mediante migraciones.
+Las horas se guardan en UTC y el día se calcula con la zona horaria del equipo. El archivo va en `%LOCALAPPDATA%`, fuera de las carpetas que OneDrive suele sincronizar. Las ausencias no se guardan: solo sirven para la pregunta del cierre, y lo que se quite queda como tramo `descartado`. `perfil` e `intento_bloqueado` se crearán en sus fases, mediante migraciones.
 
 ## 6. Pasos
 
@@ -119,10 +118,17 @@ Cada paso termina con las pruebas en verde y su salida a la vista.
 1. **Reloj, motor y reparto de horas. Hecho.** 52 pruebas en verde, entre ellas 400 secuencias aleatorias de acciones en las que el total se compara con una cuenta independiente. Pasan en Linux y en Windows.
 2. **Datos. Hecho.** Pruebas: medianoche, cambio de hora del 28 de marzo de 2027, cierre brusco a mitad de bloque, recorte que abarca varios tramos.
 3. **Ventana usable. Hecho.** Asignatura, objetivo, horas previstas con hora de fin, botones, sonido, cierre con recorte y totales de hoy y de cada semana. Desde aquí ya puedes estudiar con ella. Rediseñada después según D5.
-4. **Integración con Windows.** Bandeja, mini contador, atajos, nota rápida, suspensión y registro de ausencias.
-5. **Ejecutable.** GitHub Actions ya genera la carpeta de PyInstaller en cada subida y comprueba que arranca. Falta el arranque con Windows opcional.
+4. **Integración con Windows. Hecho.** Bandeja, mini contador, atajos, nota rápida, suspensión y registro de ausencias. Las llamadas a Windows se prueban en la máquina de GitHub, salvo la suspensión real, que allí no se puede provocar.
+5. **Ejecutable. Hecho.** GitHub Actions genera la carpeta de PyInstaller en cada subida y comprueba que arranca y que una segunda apertura no abre otra ventana. El arranque con Windows es opcional y se activa en Ajustes.
 
-Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansar) y Ctrl+Alt+N (nota). En el teclado español Ctrl+Alt equivale a AltGr, por eso se evitan combinaciones como Ctrl+Alt+E, que escribe «€». Si otro programa ya usa un atajo, el registro suele fallar [6]; la app lo avisará.
+Comportamiento decidido al construir el paso 4:
+
+- **Cerrar la ventana** con una sesión en marcha la deja contando en la bandeja. Sin sesión, sale del programa.
+- **El mini contador** aparece solo cuando la ventana está minimizada u oculta. Se arrastra, recuerda su sitio y se quita desde el menú del botón derecho.
+- **Impedir la suspensión** se aplica en bloque, descanso y tiempo extra. A las 2 horas de tiempo extra se deja de impedir, porque parece un olvido; si el PC se suspende, la sesión se pausa.
+- **Las notas** salen en el descanso y en el cierre, y siguen pendientes hasta marcarlas como hechas, aunque cambies de sesión.
+
+Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansar) y Ctrl+Alt+N (nota). En el teclado español Ctrl+Alt equivale a AltGr, por eso se evitan combinaciones como Ctrl+Alt+E, que escribe «€». Si otro programa ya usa un atajo, el registro suele fallar [6]; la app lo avisa al abrirse y en Ajustes. Tampoco deja elegir combinaciones que escriban un carácter en tu teclado.
 
 ## 7. Qué comprobarás a mano
 
@@ -131,7 +137,8 @@ Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansa
 - [ ] Dejarlo en marcha 35 minutos, volver y cerrar: sugiere recortar justo ese rato.
 - [ ] Suspender 10 minutos desde el menú Inicio (y cerrando la tapa, si es un portátil): no suman.
 - [ ] Matar la app desde el Administrador de tareas a mitad de bloque: al reabrir faltan 15 segundos como máximo.
-- [ ] Los atajos responden con Edge a pantalla completa.
+- [ ] Los atajos responden con Edge a pantalla completa y, al guardar una nota, vuelves a Edge.
+- [ ] Con la ventana cerrada, el mini contador se ve encima de otros programas y el icono está junto al reloj.
 - [ ] El ejecutable arranca en una cuenta de Windows sin Python.
 
 ## 8. Asuntos para fases posteriores

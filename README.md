@@ -10,7 +10,7 @@ Aplicación de Windows para estudiar en bloques. Tú decides cuándo empieza el 
 
 Las capturas llevan datos de ejemplo.
 
-Estado: fase 1 en construcción. Ya permite poner horas de estudio, retrasar descansos, recortar al cerrar y ver la semana por asignatura. Aún no bloquea webs ni programas, no avisa desde la bandeja y no impide que el PC se suspenda.
+Estado: fase 1 construida. Reparte bloques y descansos, deja retrasar el descanso, avisa desde la bandeja y guarda lo estudiado por asignatura. Aún no bloquea webs ni programas.
 
 ## Cómo se usa
 
@@ -19,6 +19,18 @@ Estado: fase 1 en construcción. Ya permite poner horas de estudio, retrasar des
 3. Al cumplirse el bloque suena un aviso y el tiempo sigue contando. Descansa cuando quieras: el descanso se alarga según lo que lleves.
 4. Al terminar puedes quitar minutos del final si te despistaste.
 5. En **Diario**, las flechas pasan de una semana a otra y al tocar una barra se ve ese día.
+
+Si cierras la ventana con una sesión en marcha, sigue contando: queda un mini contador en pantalla y un icono junto al reloj. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**.
+
+Atajos, que se cambian en **Ajustes** y funcionan desde cualquier programa:
+
+| Atajo | Qué hace |
+|---|---|
+| Ctrl+Alt+P | Pausar o reanudar |
+| Ctrl+Alt+D | Descansar, volver del descanso o empezar el siguiente bloque |
+| Ctrl+Alt+N | Apuntar una idea para verla en el descanso |
+
+Si pasas 30 minutos o más sin tocar el teclado ni el ratón, al terminar te ofrece quitar ese rato. No quita nada por su cuenta. Solo mira cuánto hace de la última pulsación o movimiento, no qué teclas pulsas.
 
 Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. Lo que ya has estudiado sigue en el diario.
 

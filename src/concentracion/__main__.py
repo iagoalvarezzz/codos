@@ -10,6 +10,7 @@ from .control import Control
 from .datos.almacen import Almacen
 from .datos.esquema import EsquemaMasNuevo
 from .dominio.reloj import RelojSistema
+from .sistema import avisar_a_la_abierta, crear_sistema
 from .ui.estilo import cargar_fuentes, texto
 from .ui.ventana import Ventana
 
@@ -31,7 +32,8 @@ def main() -> int:
     cerrojo = QLockFile(str(carpeta / "concentracion.lock"))
     cerrojo.setStaleLockTime(0)
     if not cerrojo.tryLock(100):
-        QMessageBox.information(None, "Concentración", "La aplicación ya está abierta.")
+        if not avisar_a_la_abierta():
+            QMessageBox.information(None, "Concentración", "La aplicación ya está abierta.")
         return 0
 
     try:
@@ -43,8 +45,16 @@ def main() -> int:
             "Los datos son de una versión más nueva. Actualiza la aplicación para abrirlos.",
         )
         return 1
-    ventana = Ventana(Control(almacen, RelojSistema()), almacen.cerrar_interrumpidas())
-    ventana.show()
+    sistema = crear_sistema()
+    control = Control(almacen, RelojSistema(), sistema.sin_entrada)
+    ventana = Ventana(control, almacen.cerrar_interrumpidas(), sistema)
+    # Cerrar la ventana no siempre es salir: con una sesión en marcha sigue en la bandeja.
+    app.setQuitOnLastWindowClosed(False)
+    ventana.salir.connect(app.quit)
+    # Al apagar Windows no da tiempo a preguntar nada: se guarda lo que haya.
+    app.commitDataRequest.connect(lambda _: control.guardar())
+    if "--oculta" not in sys.argv or not ventana.hay_bandeja:
+        ventana.show()
     codigo = app.exec()
     almacen.cerrar()
     return codigo

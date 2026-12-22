@@ -1,0 +1,45 @@
+"""Interfaz con el sistema operativo. Esta versión no hace nada."""
+
+from datetime import timedelta
+
+from PySide6.QtCore import QObject, Signal
+
+
+class Sistema(QObject):
+    se_suspende = Signal()
+    atajo = Signal(str)
+    # Se ha vuelto a abrir la aplicación cuando ya estaba en marcha.
+    abrir = Signal()
+
+    hay_atajos = False
+    hay_arranque = False
+
+    def sin_entrada(self) -> timedelta | None:
+        """Tiempo desde la última pulsación o movimiento. None si no se puede saber."""
+        return None
+
+    def mantener_despierto(self, activo: bool) -> None:
+        """Impide que el PC se suspenda por inactividad. La pantalla sí se puede apagar."""
+
+    def poner_atajos(self, atajos: dict[str, str]) -> set[str]:
+        """Registra atajos globales, como {"nota": "Ctrl+Alt+N"}, en lugar de los anteriores.
+
+        Devuelve los que no se han podido registrar porque los usa otro programa.
+        """
+        return set()
+
+    def escribe_un_caracter(self, combinacion: str) -> bool:
+        """Si en este teclado esa combinación escribe algo, como AltGr+E y «€»."""
+        return False
+
+    def ventana_activa(self) -> int:
+        return 0
+
+    def activar_ventana(self, ventana: int) -> None:
+        """Devuelve el foco a la ventana que lo tenía."""
+
+    def arranca_con_windows(self) -> bool:
+        return False
+
+    def poner_arranque(self, activo: bool) -> None:
+        pass

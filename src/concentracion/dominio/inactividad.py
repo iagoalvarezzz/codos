@@ -7,6 +7,8 @@ ya es la de la vuelta. Por eso se anota cada ausencia mientras ocurre.
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+UMBRAL = timedelta(minutes=30)
+
 
 @dataclass(frozen=True)
 class Ausencia:
@@ -15,7 +17,7 @@ class Ausencia:
 
 
 class DetectorInactividad:
-    def __init__(self, umbral: timedelta = timedelta(minutes=30)) -> None:
+    def __init__(self, umbral: timedelta = UMBRAL) -> None:
         self._umbral = umbral
         self._ausencias: list[Ausencia] = []
         self._ultima_entrada: datetime | None = None

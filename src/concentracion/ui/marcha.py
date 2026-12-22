@@ -9,6 +9,7 @@ from ..control import Control
 from ..dominio.motor import Aviso, Estado
 from ..dominio.plan import duracion_bloque, duracion_descanso
 from .estilo import AMARILLO, TINTA, hoja
+from .notas import Notas
 from .piezas import Cifra, boton, etiqueta, fila, frase, pagina, parrafo
 from .textos import hora, largo, reloj
 
@@ -28,13 +29,17 @@ PRINCIPAL = {
 
 class Marcha(QWidget):
     avisado = Signal()
+    pintada = Signal()
     terminar = Signal()
+    nota = Signal()
 
     def __init__(self, control: Control) -> None:
         super().__init__()
         self._control = control
         self._suspendido = False
         self._negro: bool | None = None
+        self._estado_pintado: Estado | None = None
+        self.rotulo = ""
 
         self.asignatura = frase(px=22)
         self.objetivo = parrafo()
@@ -42,15 +47,19 @@ class Marcha(QWidget):
         self.contador = Cifra(maximo=120)
         self.detalle = frase()
         self.progreso = parrafo()
-        self.principal = boton("", self._principal, macizo=True, alto=64)
-        politica = self.principal.sizePolicy()
-        politica.setRetainSizeWhenHidden(True)
-        self.principal.setSizePolicy(politica)
+        self.notas = Notas(control)
+        self.principal = boton("", self.hacer_principal, macizo=True, alto=64)
+        for pieza in (self.principal, self.notas):  # al esconderse dejan su hueco
+            politica = pieza.sizePolicy()
+            politica.setRetainSizeWhenHidden(True)
+            pieza.setSizePolicy(politica)
         self.pausar = boton("Pausar", lambda: self.accion("pausar"))
         self.boton_terminar = boton("Terminar", self.terminar.emit)
 
         lamina, caja = pagina()
-        caja.addWidget(self.asignatura)
+        cabecera = fila(self.asignatura, boton("Nota", self.nota.emit, alto=40))
+        cabecera.setStretch(0, 1)
+        caja.addLayout(cabecera)
         caja.addSpacing(4)
         caja.addWidget(self.objetivo)
         caja.addStretch(2)
@@ -61,7 +70,9 @@ class Marcha(QWidget):
         caja.addWidget(self.detalle)
         caja.addSpacing(6)
         caja.addWidget(self.progreso)
-        caja.addStretch(3)
+        caja.addSpacing(20)
+        caja.addWidget(self.notas, 3)
+        caja.addSpacing(12)
         caja.addWidget(self.principal)
         caja.addSpacing(12)
         caja.addLayout(fila(self.pausar, self.boton_terminar, espacio=12))
@@ -71,6 +82,7 @@ class Marcha(QWidget):
 
     def mostrar(self) -> None:
         self._suspendido = False
+        self._estado_pintado = None
         self.asignatura.setText(self._control.asignatura)
         self.objetivo.setText(self._control.objetivo)
         self._pintar()
@@ -81,17 +93,26 @@ class Marcha(QWidget):
     def accion(self, nombre: str) -> None:
         self._atender(self._control.accion(nombre))
 
-    def _principal(self) -> None:
+    def suspender(self) -> None:
+        """Windows va a suspender el PC. Sin pitido: ya no hay nadie delante."""
+        self._atender(self._control.accion("suspender"), avisar=False)
+
+    def alternar_pausa(self) -> None:
+        en_pausa = self._control.motor.estado is Estado.PAUSA
+        self.accion("reanudar" if en_pausa else "pausar")
+
+    def hacer_principal(self) -> None:
+        """Lo que haría el botón macizo: descansar, volver, seguir o reanudar."""
         if accion := PRINCIPAL.get(self._control.motor.estado):
             self.accion(accion)
 
-    def _atender(self, avisos: list[Aviso]) -> None:
+    def _atender(self, avisos: list[Aviso], avisar: bool = True) -> None:
         if Aviso.PAUSA_POR_SUSPENSION in avisos:
             self._suspendido = True
         elif self._control.motor.estado is not Estado.PAUSA:
             self._suspendido = False
         self._pintar()
-        if avisos:
+        if avisos and avisar:
             self.avisado.emit()
 
     def _pintar(self) -> None:
@@ -102,7 +123,12 @@ class Marcha(QWidget):
         estudiando = estado in (Estado.BLOQUE, Estado.EXTRA)
         self._tema(negro=estudiando)
 
-        self.estado.setText(ROTULOS.get(estado, f"Bloque {motor.bloque}").upper())
+        if estado is not self._estado_pintado:
+            self._estado_pintado = estado
+            self.notas.mostrar()
+            self.notas.setVisible(estado in (Estado.DESCANSO, Estado.ENTRE_BLOQUES))
+        self.rotulo = ROTULOS.get(estado, f"Bloque {motor.bloque}")
+        self.estado.setText(self.rotulo.upper())
         if estado is Estado.ENTRE_BLOQUES:
             self.contador.setText(reloj(siguiente))
         else:
@@ -144,6 +170,7 @@ class Marcha(QWidget):
             )
         self.principal.setVisible(estado in PRINCIPAL)
         self.pausar.setVisible(estado not in (Estado.PAUSA, Estado.ENTRE_BLOQUES))
+        self.pintada.emit()
 
     def _tema(self, negro: bool) -> None:
         if negro != self._negro:

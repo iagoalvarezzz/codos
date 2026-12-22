@@ -1,23 +1,33 @@
 """Une el motor con el almacén. No sabe nada de la interfaz."""
 
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from datetime import date, datetime, timedelta
 
-from .ajustes import guardar_config, leer_config
-from .datos.almacen import Almacen, Resultado
+from .ajustes import guardar_atajo, guardar_config, leer_atajos, leer_config
+from .datos.almacen import Almacen, Nota, Resultado
+from .dominio.inactividad import UMBRAL, Ausencia, DetectorInactividad
 from .dominio.informes import dia_de, inicio_del_dia, totales
 from .dominio.motor import AccionNoPermitida, Aviso, Estado, Motor
 from .dominio.plan import Config
 from .dominio.reloj import Instante, Reloj
-from .dominio.tramos import Tramo, descartar_final, total_estudio
+from .dominio.tramos import Tramo, descartar, descartar_final, estudio_entre, total_estudio
 
 GUARDAR_CADA = timedelta(seconds=15)
 
 
 class Control:
-    def __init__(self, almacen: Almacen, reloj: Reloj) -> None:
+    def __init__(
+        self,
+        almacen: Almacen,
+        reloj: Reloj,
+        sin_entrada: Callable[[], timedelta | None] = lambda: None,
+    ) -> None:
+        """`sin_entrada` dice cuánto hace que no se toca el teclado ni el ratón."""
         self._almacen = almacen
         self._reloj = reloj
+        self._sin_entrada = sin_entrada
+        self._detector = DetectorInactividad()
         self.config = leer_config(almacen)
         self.motor: Motor | None = None
         self.asignatura = ""
@@ -38,6 +48,20 @@ class Control:
             raise AccionNoPermitida("La configuración solo se cambia con el temporizador parado")
         guardar_config(self._almacen, config)
         self.config = config
+
+    @property
+    def atajos(self) -> dict[str, str]:
+        return leer_atajos(self._almacen)
+
+    def cambiar_atajo(self, nombre: str, combinacion: str) -> None:
+        guardar_atajo(self._almacen, nombre, combinacion)
+
+    def preferencia(self, clave: str, inicial: str = "") -> str:
+        valor = self._almacen.ajuste(clave)
+        return inicial if valor is None else valor
+
+    def guardar_preferencia(self, clave: str, valor: str) -> None:
+        self._almacen.guardar_ajustes({clave: valor})
 
     def asignaturas(self) -> list[str]:
         return [a.nombre for a in self._almacen.asignaturas()]
@@ -80,17 +104,21 @@ class Control:
         ahora = self.ahora()
         self._sesion_id = self._almacen.abrir_sesion(ficha.id, objetivo, previsto, ahora.utc)
         motor.empezar(ahora)
+        self._detector = DetectorInactividad()
+        self._observar(ahora)
         self.motor, self.asignatura, self.objetivo = motor, ficha.nombre, objetivo.strip()
         self._guardado = (motor.estado, ahora.mono)
 
     def actualizar(self) -> list[Aviso]:
         ahora = self.ahora()
+        self._observar(ahora)
         avisos = self.motor.actualizar(ahora)
         self._guardar_si_toca(ahora)
         return avisos
 
     def accion(self, nombre: str) -> list[Aviso]:
-        """Ejecuta «empezar», «descansar», «terminar_descanso», «pausar» o «reanudar».
+        """Ejecuta «empezar», «descansar», «terminar_descanso», «pausar», «reanudar» o
+        «suspender».
 
         Si el estado cambió justo antes del clic, la acción se ignora.
         """
@@ -109,10 +137,24 @@ class Control:
             self._almacen.guardar_tramos(self._sesion_id, self.motor.tramos)
         return total_estudio(self.motor.tramos)
 
-    def archivar(self, recorte: timedelta, resultado: Resultado | None) -> None:
+    def ausencias(self) -> list[tuple[Ausencia, timedelta]]:
+        """Ratos sin tocar el PC que han contado como estudio, y cuánto han contado."""
+        ratos = self._detector.ausencias(self.ahora().utc)
+        pares = [(a, estudio_entre(self.motor.tramos, a.desde, a.hasta)) for a in ratos]
+        return [(a, estudio) for a, estudio in pares if estudio >= UMBRAL]
+
+    def archivar(
+        self,
+        recorte: timedelta,
+        resultado: Resultado | None,
+        descontadas: Iterable[Ausencia] = (),
+    ) -> None:
         """Guarda la sesión ya terminada y deja el temporizador parado."""
         self.terminar()
-        tramos = descartar_final(self.motor.tramos, recorte)
+        tramos = self.motor.tramos
+        for ausencia in descontadas:
+            tramos = descartar(tramos, ausencia.desde, ausencia.hasta)
+        tramos = descartar_final(tramos, recorte)
         fin = self.ahora().utc
         self._almacen.cerrar_sesion(self._sesion_id, tramos, fin, resultado)
         self._ciclo = (fin, self.motor.ciclo)
@@ -140,8 +182,33 @@ class Control:
     def hoy(self) -> date:
         return dia_de(self.ahora().utc)
 
+    # Notas
+
+    def anotar(self, texto: str) -> None:
+        if texto := " ".join(texto.split()):
+            sesion = self._sesion_id if self.en_marcha else None
+            self._almacen.anotar(texto, self.ahora().utc, sesion)
+
+    def notas(self) -> list[Nota]:
+        return self._almacen.notas_pendientes()
+
+    def marcar_vista(self, nota: Nota) -> None:
+        self._almacen.marcar_vista(nota.id)
+
+    def guardar(self) -> None:
+        """Guarda ya lo que lleva la sesión, sin esperar a los 15 segundos."""
+        if self.en_marcha and self.motor.estado is not Estado.CERRADA:
+            ahora = self.ahora()
+            self._almacen.guardar_tramos(self._sesion_id, self.motor.tramos_hasta(ahora))
+            self._guardado = (self.motor.estado, ahora.mono)
+
+    # Interno
+
+    def _observar(self, ahora: Instante) -> None:
+        if (sin_entrada := self._sin_entrada()) is not None:
+            self._detector.observar(ahora.utc, sin_entrada)
+
     def _guardar_si_toca(self, ahora: Instante) -> None:
         estado, cuando = self._guardado
         if self.motor.estado is not estado or ahora.mono - cuando >= GUARDAR_CADA:
-            self._almacen.guardar_tramos(self._sesion_id, self.motor.tramos_hasta(ahora))
-            self._guardado = (self.motor.estado, ahora.mono)
+            self.guardar()

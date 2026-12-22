@@ -1,0 +1,192 @@
+"""Llamadas a Windows con ctypes.
+
+Los mensajes de Windows llegan a una ventana propia que nunca se muestra, para no pasar por
+Python cada movimiento de ratón de las ventanas visibles.
+"""
+
+import ctypes
+import sys
+import winreg
+from ctypes import wintypes
+from datetime import timedelta
+
+from PySide6.QtWidgets import QWidget
+
+from .base import Sistema
+
+WM_POWERBROADCAST = 0x0218
+PBT_APMSUSPEND = 0x0004
+WM_HOTKEY = 0x0312
+WM_ABRIR = 0x8000 + 1  # WM_APP + 1
+
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+
+MODIFICADORES = {"Alt": 0x0001, "Ctrl": 0x0002, "Mayús": 0x0004}
+MOD_NOREPEAT = 0x4000
+ASFW_ANY = 0xFFFFFFFF
+
+TITULO = "Concentracion.Receptor"
+CLAVE_ARRANQUE = r"Software\Microsoft\Windows\CurrentVersion\Run"
+NOMBRE_ARRANQUE = "Concentracion"
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+
+class LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+
+def _declarar(funcion, resultado, *argumentos) -> None:
+    funcion.restype, funcion.argtypes = resultado, argumentos
+
+
+_declarar(user32.GetLastInputInfo, wintypes.BOOL, ctypes.POINTER(LASTINPUTINFO))
+_declarar(kernel32.GetTickCount, wintypes.DWORD)
+_declarar(kernel32.SetThreadExecutionState, wintypes.DWORD, wintypes.DWORD)
+_declarar(
+    user32.RegisterHotKey,
+    wintypes.BOOL,
+    wintypes.HWND,
+    ctypes.c_int,
+    wintypes.UINT,
+    wintypes.UINT,
+)
+_declarar(user32.UnregisterHotKey, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
+_declarar(user32.VkKeyScanW, ctypes.c_short, wintypes.WCHAR)
+_declarar(user32.GetForegroundWindow, wintypes.HWND)
+_declarar(user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
+_declarar(user32.FindWindowW, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR)
+_declarar(user32.AllowSetForegroundWindow, wintypes.BOOL, wintypes.DWORD)
+_declarar(
+    user32.PostMessageW,
+    wintypes.BOOL,
+    wintypes.HWND,
+    wintypes.UINT,
+    wintypes.WPARAM,
+    wintypes.LPARAM,
+)
+
+
+class _Receptor(QWidget):
+    def __init__(self, sistema: "SistemaWindows") -> None:
+        super().__init__()
+        self._sistema = sistema
+        self.setWindowTitle(TITULO)
+        self.ventana = int(self.winId())  # crea la ventana de Windows sin mostrarla
+
+    def nativeEvent(self, tipo, mensaje):
+        if tipo == b"windows_generic_MSG":
+            msg = wintypes.MSG.from_address(int(mensaje))
+            if self._sistema.recibir(msg.message, msg.wParam):
+                return True, 1
+        return False, 0
+
+
+def separar(combinacion: str) -> tuple[int, int]:
+    """Modificadores y tecla de «Ctrl+Alt+P». Admite letras, cifras y F1 a F12."""
+    *modificadores, tecla = combinacion.split("+")
+    codigo = 0x6F + int(tecla[1:]) if len(tecla) > 1 else ord(tecla)
+    return sum(MODIFICADORES[m] for m in modificadores), codigo
+
+
+class SistemaWindows(Sistema):
+    hay_atajos = True
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Solo el ejecutable tiene una ruta estable que arrancar con Windows.
+        self.hay_arranque = bool(getattr(sys, "frozen", False))
+        self._receptor = _Receptor(self)
+        self._atajos: list[str] = []
+        self._despierto = False
+        if self.hay_arranque and self.arranca_con_windows():
+            self.poner_arranque(True)  # por si se ha movido la carpeta
+
+    def recibir(self, mensaje: int, parametro: int) -> bool:
+        if mensaje == WM_POWERBROADCAST and parametro == PBT_APMSUSPEND:
+            self.se_suspende.emit()
+        elif mensaje == WM_HOTKEY and 0 < parametro <= len(self._atajos):
+            self.atajo.emit(self._atajos[parametro - 1])
+        elif mensaje == WM_ABRIR:
+            self.abrir.emit()
+        else:
+            return False
+        return True
+
+    # Energía y actividad
+
+    def sin_entrada(self) -> timedelta | None:
+        info = LASTINPUTINFO(cbSize=ctypes.sizeof(LASTINPUTINFO))
+        if not user32.GetLastInputInfo(ctypes.byref(info)):
+            return None
+        # Los dos contadores son de 32 bits y vuelven a cero cada 49,7 días.
+        milisegundos = (kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF
+        return timedelta(milliseconds=milisegundos)
+
+    def mantener_despierto(self, activo: bool) -> None:
+        if activo != self._despierto:
+            self._despierto = activo
+            kernel32.SetThreadExecutionState(ES_CONTINUOUS | (ES_SYSTEM_REQUIRED if activo else 0))
+
+    # Atajos
+
+    def poner_atajos(self, atajos: dict[str, str]) -> set[str]:
+        ventana = self._receptor.ventana
+        for numero in range(1, len(self._atajos) + 1):
+            user32.UnregisterHotKey(ventana, numero)
+        self._atajos = list(atajos)
+        fallidos = set()
+        for numero, (nombre, combinacion) in enumerate(atajos.items(), start=1):
+            modificadores, tecla = separar(combinacion)
+            if not user32.RegisterHotKey(ventana, numero, modificadores | MOD_NOREPEAT, tecla):
+                fallidos.add(nombre)
+        return fallidos
+
+    def escribe_un_caracter(self, combinacion: str) -> bool:
+        modificadores, tecla = separar(combinacion)
+        if modificadores != MODIFICADORES["Ctrl"] | MODIFICADORES["Alt"]:
+            return False
+        for caracter in "€@#|~¬\\[]{}":
+            codigo = user32.VkKeyScanW(caracter)
+            # Byte alto 6: la tecla se pulsa con Ctrl y Alt, que es AltGr.
+            if codigo & 0xFF == tecla and (codigo >> 8) & 0xFF == 6:
+                return True
+        return False
+
+    # Ventanas
+
+    def ventana_activa(self) -> int:
+        return user32.GetForegroundWindow() or 0
+
+    def activar_ventana(self, ventana: int) -> None:
+        if ventana:
+            user32.SetForegroundWindow(ventana)
+
+    # Arranque
+
+    def arranca_con_windows(self) -> bool:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CLAVE_ARRANQUE) as clave:
+                winreg.QueryValueEx(clave, NOMBRE_ARRANQUE)
+        except FileNotFoundError:
+            return False
+        return True
+
+    def poner_arranque(self, activo: bool) -> None:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, CLAVE_ARRANQUE) as clave:
+            if activo:
+                orden = f'"{sys.executable}" --oculta'
+                winreg.SetValueEx(clave, NOMBRE_ARRANQUE, 0, winreg.REG_SZ, orden)
+            elif self.arranca_con_windows():
+                winreg.DeleteValue(clave, NOMBRE_ARRANQUE)
+
+
+def avisar_a_la_abierta() -> bool:
+    ventana = user32.FindWindowW(None, TITULO)
+    if not ventana:
+        return False
+    # La recién abierta tiene permiso para ponerse delante y se lo cede a la otra.
+    user32.AllowSetForegroundWindow(ASFW_ANY)
+    return bool(user32.PostMessageW(ventana, WM_ABRIR, 0, 0))

@@ -3,10 +3,21 @@
 from datetime import date, timedelta
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..control import Control
-from .piezas import Barras, Cifra, Pasos, cabecera, etiqueta, fila, frase, pagina, parrafo
+from .piezas import (
+    Barras,
+    Cifra,
+    Pasos,
+    cabecera,
+    desplazable,
+    etiqueta,
+    fila,
+    frase,
+    pagina,
+    parrafo,
+)
 from .textos import dia_corto, largo, semana_corta
 
 
@@ -24,7 +35,7 @@ class Diario(QWidget):
         self.total = Cifra(maximo=68)
         self.barras = Barras("LMXJVSD")
         self.barras.elegido.connect(self._pintar)
-        self._zona = QScrollArea(widgetResizable=True)
+        self._zona = desplazable(QWidget())
 
         lamina, caja = pagina()
         caja.addLayout(cabecera("Diario", self.volver.emit))

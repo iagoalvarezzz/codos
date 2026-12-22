@@ -3,12 +3,23 @@
 from datetime import timedelta
 
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtWidgets import QLineEdit, QMenu, QPushButton, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLineEdit, QMenu, QPushButton, QVBoxLayout, QWidget
 
 from ..control import Control
 from ..dominio.plan import Paso, TipoPaso, planificar
 from .estilo import texto
-from .piezas import CifraEscrita, Flujo, Pasos, boton, etiqueta, fila, frase, pagina, parrafo
+from .piezas import (
+    CifraEscrita,
+    Flujo,
+    Pasos,
+    boton,
+    desplazable,
+    etiqueta,
+    fila,
+    frase,
+    pagina,
+    parrafo,
+)
 from .textos import hora, largo, leer_minutos
 
 MEDIA_HORA = 30
@@ -75,15 +86,12 @@ class Inicio(QWidget):
         arriba.addSpacing(6)
         arriba.addWidget(self.objetivo)
         arriba.addStretch(1)
-        zona = QScrollArea(widgetResizable=True)
-        zona.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        zona.setWidget(contenido)
 
         hoja, caja = pagina()
         ajustes = boton("Ajustes", self.ajustes.emit, alto=40)
         caja.addLayout(fila(frase("concentración", 20), None, ajustes))
         caja.addSpacing(8)
-        caja.addWidget(zona, 1)
+        caja.addWidget(desplazable(contenido), 1)
         caja.addSpacing(16)
         caja.addWidget(self.boton_empezar)
         caja.addSpacing(12)

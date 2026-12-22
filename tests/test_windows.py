@@ -1,0 +1,109 @@
+"""Llamadas reales a Windows. Solo se ejecutan allí."""
+
+import sys
+import time
+from datetime import timedelta
+
+import pytest
+
+if sys.platform != "win32":
+    pytest.skip("Solo en Windows", allow_module_level=True)
+
+import ctypes
+
+from concentracion.sistema import avisar_a_la_abierta, windows
+from concentracion.sistema.windows import SistemaWindows, kernel32, separar, user32
+
+TECLA_ARRIBA = 0x0002
+
+
+@pytest.fixture
+def sistema(qtbot):
+    sistema = SistemaWindows()
+    yield sistema
+    sistema.poner_atajos({})
+    sistema.mantener_despierto(False)
+
+
+def enviar(sistema, mensaje, parametro):
+    user32.SendMessageW(sistema._receptor.ventana, mensaje, parametro, 0)
+
+
+def test_separar():
+    assert separar("Ctrl+Alt+P") == (3, 0x50)
+    assert separar("Ctrl+Mayús+7") == (6, 0x37)
+    assert separar("F12") == (0, 0x7B)
+
+
+def test_aviso_de_suspension(sistema, qtbot):
+    with qtbot.waitSignal(sistema.se_suspende, timeout=1000):
+        enviar(sistema, windows.WM_POWERBROADCAST, windows.PBT_APMSUSPEND)
+    with qtbot.assertNotEmitted(sistema.se_suspende):
+        enviar(sistema, windows.WM_POWERBROADCAST, 0x0012)  # al volver
+
+
+def test_segunda_apertura(sistema, qtbot):
+    with qtbot.waitSignal(sistema.abrir, timeout=1000):
+        assert avisar_a_la_abierta()
+
+
+def test_atajo_pulsado_en_el_teclado(sistema, qtbot):
+    assert sistema.poner_atajos({"pausar": "Ctrl+Alt+P", "nota": "Ctrl+Alt+N"}) == set()
+    teclas = (0x11, 0x12, 0x4E)  # Ctrl, Alt y N
+    with qtbot.waitSignal(sistema.atajo, timeout=3000) as senal:
+        for tecla in teclas:
+            user32.keybd_event(tecla, 0, 0, 0)
+        for tecla in reversed(teclas):
+            user32.keybd_event(tecla, 0, TECLA_ARRIBA, 0)
+    assert senal.args == ["nota"]
+
+
+def test_atajo_ocupado(sistema, qtbot):
+    otro = SistemaWindows()
+    assert otro.poner_atajos({"nota": "Ctrl+Alt+N"}) == set()
+    assert sistema.poner_atajos({"pausar": "Ctrl+Alt+P", "nota": "Ctrl+Alt+N"}) == {"nota"}
+    otro.poner_atajos({})
+    assert sistema.poner_atajos({"nota": "Ctrl+Alt+N"}) == set()
+
+
+def test_tiempo_sin_tocar_el_pc(sistema):
+    user32.keybd_event(0x10, 0, 0, 0)
+    user32.keybd_event(0x10, 0, TECLA_ARRIBA, 0)
+    time.sleep(0.3)
+    antes = sistema.sin_entrada()
+    assert timedelta(milliseconds=200) < antes < timedelta(seconds=5)
+
+
+def test_mantener_despierto(sistema):
+    def pedido():
+        """El estado anterior que devuelve Windows al fijar uno nuevo."""
+        actual = kernel32.SetThreadExecutionState(windows.ES_CONTINUOUS)
+        kernel32.SetThreadExecutionState(actual | windows.ES_CONTINUOUS)
+        return bool(actual & windows.ES_SYSTEM_REQUIRED)
+
+    assert not pedido()
+    sistema.mantener_despierto(True)
+    assert pedido()
+    sistema.mantener_despierto(False)
+    assert not pedido()
+
+
+def test_arranque_con_windows(sistema):
+    assert not sistema.arranca_con_windows()
+    sistema.poner_arranque(True)
+    assert sistema.arranca_con_windows()
+    sistema.poner_arranque(False)
+    assert not sistema.arranca_con_windows()
+
+
+def test_caracteres_de_altgr_en_teclado_espanol(sistema):
+    # Se carga la distribución española; si la máquina no la tiene, no hay nada que probar.
+    anterior = user32.GetKeyboardLayout(0)
+    if not user32.LoadKeyboardLayoutW("0000040A", 1):
+        pytest.skip("Sin teclado español")
+    try:
+        assert sistema.escribe_un_caracter("Ctrl+Alt+E")
+        assert not sistema.escribe_un_caracter("Ctrl+Alt+P")
+        assert not sistema.escribe_un_caracter("Ctrl+Mayús+E")
+    finally:
+        user32.ActivateKeyboardLayout(ctypes.c_void_p(anterior), 0)

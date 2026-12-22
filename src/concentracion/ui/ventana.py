@@ -1,50 +1,89 @@
-"""Ventana única. Cada pantalla ocupa toda la ventana y no hay diálogos que rellenar."""
+"""Ventana principal, icono de la bandeja y mini contador."""
 
 from datetime import timedelta
 
-from PySide6.QtCore import QTimer
-from PySide6.QtGui import QCloseEvent, QIcon
-from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QStackedWidget, QWidget
+from PySide6.QtCore import QEvent, QPoint, QTimer, Signal
+from PySide6.QtGui import QAction, QCloseEvent, QIcon
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QStackedWidget,
+    QSystemTrayIcon,
+    QWidget,
+)
 
 from ..control import Control
 from ..datos.almacen import Resultado, SesionInterrumpida
+from ..dominio.motor import Estado
+from ..sistema.base import Sistema
 from .ajustes import Ajustes
 from .cierre import Cierre
 from .diario import Diario
 from .estilo import RECURSOS, hoja
 from .inicio import Inicio
-from .marcha import Marcha
+from .marcha import PRINCIPAL, Marcha
+from .mini import Mini
+from .notas import NotaRapida
 from .textos import hora
+
+# Un tiempo extra más largo que esto parece un olvido: se deja que Windows suspenda el PC.
+DESPIERTO_EN_EXTRA = timedelta(hours=2)
 
 
 class Ventana(QMainWindow):
-    def __init__(self, control: Control, interrumpidas: list[SesionInterrumpida] = ()) -> None:
+    salir = Signal()
+
+    def __init__(
+        self,
+        control: Control,
+        interrumpidas: list[SesionInterrumpida] = (),
+        sistema: Sistema | None = None,
+    ) -> None:
         super().__init__()
         self.control = control
+        self.sistema = sistema or Sistema()
         self.setWindowTitle("Concentración")
-        self.setWindowIcon(QIcon(str(RECURSOS / "icono.png")))
+        self._iconos = {n: QIcon(str(RECURSOS / f"icono{n}.png")) for n in ("", "_estudio")}
+        self.setWindowIcon(self._iconos[""])
         self.setStyleSheet(hoja())
         self.setMinimumSize(380, 640)
         self.resize(440, 720)
 
         self.inicio = Inicio(control)
         self.marcha = Marcha(control)
-        self.cierre = Cierre()
+        self.cierre = Cierre(control)
         self.diario = Diario(control)
-        self.ajustes = Ajustes(control)
+        self.ajustes = Ajustes(control, self.sistema)
         self.pantallas = QStackedWidget()
         for pantalla in (self.inicio, self.marcha, self.cierre, self.diario, self.ajustes):
             self.pantallas.addWidget(pantalla)
         self.setCentralWidget(self.pantallas)
+        self.nota = NotaRapida(control, self.sistema)
+        self._crear_menu()
+        self._crear_mini()
+        self.bandeja = QSystemTrayIcon(self._iconos[""], self)
+        self.bandeja.setContextMenu(self.menu)
+        self.bandeja.activated.connect(self._pulsar_bandeja)
+        self.bandeja.messageClicked.connect(self.abrir)
+        self.hay_bandeja = QSystemTrayIcon.isSystemTrayAvailable()
+        self.bandeja.setVisible(self.hay_bandeja)
 
         self.inicio.empezar.connect(self.empezar)
         self.inicio.diario.connect(self.abrir_diario)
         self.inicio.ajustes.connect(lambda: self._ir(self.ajustes))
         self.diario.volver.connect(self.volver)
         self.ajustes.volver.connect(self.volver)
+        self.ajustes.atajos_cambiados.connect(self._registrar_atajos)
         self.marcha.terminar.connect(self.terminar)
         self.marcha.avisado.connect(self._avisar)
+        self.marcha.pintada.connect(self._sincronizar)
+        self.marcha.nota.connect(self.nota.abrir)
         self.cierre.guardar.connect(self.guardar)
+        self.sistema.se_suspende.connect(self._suspender)
+        self.sistema.atajo.connect(self._atajo)
+        self.sistema.abrir.connect(self.abrir)
 
         self.temporizador = QTimer(self)
         self.temporizador.setInterval(250)
@@ -53,18 +92,40 @@ class Ventana(QMainWindow):
         self._hora_inicio.setInterval(10_000)
         self._hora_inicio.timeout.connect(self.inicio.actualizar_hora)
         self.volver()
+        avisos = []
         if interrumpidas:
             ultima = interrumpidas[-1]
-            self.inicio.aviso.setText(
+            avisos.append(
                 f"La sesión de {ultima.asignatura} se cortó. "
                 f"Está guardada hasta las {hora(ultima.fin)}."
             )
+        if ocupados := self._registrar_atajos():
+            combinaciones = " y ".join(control.atajos[n] for n in ocupados)
+            avisos.append(f"{combinaciones}: lo usa otro programa. Cámbialo en Ajustes.")
+        if avisos:
+            self.inicio.aviso.setText("\n".join(avisos))
             self.inicio.aviso.show()
+
+    # Pantallas
 
     def _ir(self, pantalla: QWidget) -> None:
         self.pantallas.setCurrentWidget(pantalla)
         # Sin esto Qt pasaría el foco al primer botón y parecería elegido.
         pantalla.setFocus()
+        self._sincronizar()
+
+    @property
+    def _estudiando(self) -> bool:
+        """Hay una sesión abierta que aún no está en la pantalla de cierre."""
+        return self.control.en_marcha and self.control.motor.estado is not Estado.CERRADA
+
+    def abrir(self) -> None:
+        if self.isMinimized():
+            self.showNormal()
+        else:
+            self.show()
+        self.raise_()
+        self.activateWindow()
 
     def volver(self) -> None:
         self.inicio.mostrar()
@@ -86,16 +147,104 @@ class Ventana(QMainWindow):
 
     def terminar(self) -> None:
         self.temporizador.stop()
-        self.cierre.mostrar(self.control.terminar(), self.control.objetivo)
+        self.cierre.mostrar()
         self._ir(self.cierre)
 
-    def guardar(self, recorte: timedelta, resultado: Resultado | None) -> None:
-        self.control.archivar(recorte, resultado)
+    def guardar(self, resultado: Resultado | None) -> None:
+        self.control.archivar(self.cierre.recorte, resultado, self.cierre.descontadas)
         self.volver()
+
+    # Bandeja y mini contador
+
+    def _crear_menu(self) -> None:
+        self.menu = QMenu(self)
+        self.menu.addAction("Abrir", self.abrir)
+        self.accion_principal: QAction = self.menu.addAction("", self.marcha.hacer_principal)
+        self.accion_pausa: QAction = self.menu.addAction("Pausar", self.marcha.alternar_pausa)
+        self.menu.addAction("Nota rápida", self.nota.abrir)
+        self.menu.addSeparator()
+        self.accion_mini: QAction = self.menu.addAction("Mini contador")
+        self.accion_mini.setCheckable(True)
+        self.accion_mini.setChecked(self.control.preferencia("mini", "1") == "1")
+        self.accion_mini.toggled.connect(self._alternar_mini)
+        self.menu.addSeparator()
+        self.menu.addAction("Salir", self._pedir_salir)
+
+    def _crear_mini(self) -> None:
+        self.mini = Mini(self.menu)
+        x, _, y = self.control.preferencia("mini_sitio").partition(",")
+        self.mini.colocar(QPoint(int(x), int(y)) if y else None)
+        self.mini.abrir.connect(self.abrir)
+        self.mini.movido.connect(
+            lambda p: self.control.guardar_preferencia("mini_sitio", f"{p.x()},{p.y()}")
+        )
+
+    def _alternar_mini(self, activo: bool) -> None:
+        self.control.guardar_preferencia("mini", "1" if activo else "0")
+        self._sincronizar()
+
+    def _pulsar_bandeja(self, motivo: QSystemTrayIcon.ActivationReason) -> None:
+        if motivo == QSystemTrayIcon.ActivationReason.Trigger:
+            self.abrir()
+
+    def _sincronizar(self) -> None:
+        """Pone de acuerdo con la sesión lo que está fuera de la ventana."""
+        marcha, estudiando = self.marcha, self._estudiando
+        estado = self.control.motor.estado if estudiando else None
+        negro = estado in (Estado.BLOQUE, Estado.EXTRA)
+        self.accion_principal.setVisible(estado in PRINCIPAL and estado is not Estado.PAUSA)
+        self.accion_principal.setText(marcha.principal.text())
+        self.accion_pausa.setVisible(estudiando and estado is not Estado.ENTRE_BLOQUES)
+        self.accion_pausa.setText("Reanudar" if estado is Estado.PAUSA else "Pausar")
+
+        self.bandeja.setIcon(self._iconos["_estudio" if negro else ""])
+        tiempo = marcha.contador.text()
+        resumen = f"{self.control.asignatura}: {marcha.rotulo.lower()}, {tiempo}"
+        self.bandeja.setToolTip(resumen if estudiando else "Concentración")
+
+        self.mini.poner(marcha.rotulo, tiempo, negro)
+        tapada = self.isMinimized() or not self.isVisible()
+        self.mini.setVisible(estudiando and tapada and self.accion_mini.isChecked())
+
+        if estado is Estado.EXTRA:
+            ahora = self.control.ahora()
+            despierto = self.control.motor.contador(ahora) < DESPIERTO_EN_EXTRA
+        else:
+            despierto = estado in (Estado.BLOQUE, Estado.DESCANSO)
+        self.sistema.mantener_despierto(despierto)
 
     def _avisar(self) -> None:
         QApplication.beep()
         QApplication.alert(self)
+        if self.hay_bandeja and not self.isActiveWindow():
+            self._globo(self.marcha.rotulo, self.marcha.detalle.text())
+
+    def _globo(self, titulo: str, mensaje: str) -> None:
+        self.bandeja.showMessage(titulo, mensaje, self.bandeja.icon())
+
+    # Sistema
+
+    def _suspender(self) -> None:
+        if self._estudiando:
+            self.marcha.suspender()
+
+    def _registrar_atajos(self) -> set[str]:
+        """Devuelve los que ya usa otro programa."""
+        ocupados = self.sistema.poner_atajos({n: c for n, c in self.control.atajos.items() if c})
+        self.ajustes.poner_ocupados(ocupados)
+        return ocupados
+
+    def _atajo(self, nombre: str) -> None:
+        if nombre == "nota":
+            self.nota.abrir()
+        elif not self._estudiando:
+            self.abrir()
+        elif nombre == "pausar":
+            self.marcha.alternar_pausa()
+        else:
+            self.marcha.hacer_principal()
+
+    # Cierre
 
     def _confirmar_salida(self) -> bool:
         pregunta = QMessageBox(self)
@@ -107,12 +256,50 @@ class Ventana(QMainWindow):
         pregunta.exec()
         return pregunta.clickedButton() is salir
 
-    def closeEvent(self, evento: QCloseEvent) -> None:
-        if self.control.en_marcha:
-            cerrando = self.pantallas.currentWidget() is self.cierre
-            if not cerrando and not self._confirmar_salida():
-                evento.ignore()
+    def _pedir_salir(self) -> None:
+        """Salir del todo, desde la bandeja o el mini contador."""
+        if self._estudiando:
+            self.abrir()
+            if not self._confirmar_salida():
                 return
-            self.temporizador.stop()
-            self.control.archivar(self.cierre.recorte if cerrando else timedelta(0), None)
-        evento.accept()
+        self._acabar()
+
+    def _acabar(self) -> None:
+        self.temporizador.stop()
+        if self._estudiando:
+            self.control.archivar(timedelta(0), None)
+        elif self.control.en_marcha:
+            self.control.archivar(self.cierre.recorte, None, self.cierre.descontadas)
+        self.sistema.mantener_despierto(False)
+        self.sistema.poner_atajos({})
+        for pieza in (self.mini, self.nota, self.bandeja):
+            pieza.hide()
+        self.hide()
+        self.salir.emit()
+
+    def closeEvent(self, evento: QCloseEvent) -> None:
+        """Con una sesión en marcha, la X la deja contando en la bandeja."""
+        if self._estudiando and self.hay_bandeja:
+            evento.ignore()
+            self.hide()
+            if not self.control.preferencia("aviso_bandeja"):
+                self.control.guardar_preferencia("aviso_bandeja", "1")
+                self._globo("Sigo contando", "Ábreme desde este icono, junto al reloj.")
+        elif self._estudiando and not self._confirmar_salida():
+            evento.ignore()
+        else:
+            evento.accept()
+            self._acabar()
+
+    def showEvent(self, evento) -> None:
+        super().showEvent(evento)
+        self._sincronizar()
+
+    def hideEvent(self, evento) -> None:
+        super().hideEvent(evento)
+        self._sincronizar()
+
+    def changeEvent(self, evento: QEvent) -> None:
+        super().changeEvent(evento)
+        if evento.type() == QEvent.Type.WindowStateChange:
+            self._sincronizar()

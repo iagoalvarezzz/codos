@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLayout,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QToolTip,
     QVBoxLayout,
@@ -44,11 +45,8 @@ def parrafo(contenido: str = "") -> QLabel:
     return rotulo
 
 
-def boton(
-    contenido: str, accion: Callable | None = None, macizo: bool = False, alto: int = 58
-) -> QPushButton:
+def vestir(pieza: QPushButton, macizo: bool = False, alto: int = 58) -> QPushButton:
     """Píldora: maciza para la acción principal, con borde para las demás."""
-    pieza = QPushButton(contenido)
     pieza.setProperty("macizo", macizo)
     pieza.setFont(titular(14 if alto > 44 else 13, 99))
     pieza.setFixedHeight(alto)
@@ -58,9 +56,24 @@ def boton(
     pieza.setCursor(Qt.CursorShape.PointingHandCursor)
     # Solo se marca el foco al ir con el tabulador, no tras cada clic.
     pieza.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+    return pieza
+
+
+def boton(
+    contenido: str, accion: Callable | None = None, macizo: bool = False, alto: int = 58
+) -> QPushButton:
+    pieza = vestir(QPushButton(contenido), macizo, alto)
     if accion:
         pieza.clicked.connect(lambda: accion())
     return pieza
+
+
+def desplazable(contenido: QWidget) -> QScrollArea:
+    """Se desplaza en vertical solo si no cabe."""
+    zona = QScrollArea(widgetResizable=True)
+    zona.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    zona.setWidget(contenido)
+    return zona
 
 
 def pagina() -> tuple[QWidget, QVBoxLayout]:

@@ -5,74 +5,15 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from ayudas import m
+from banco import Banco
 from concentracion.control import Control
-from concentracion.datos.almacen import Almacen, Resultado
+from concentracion.datos.almacen import Resultado
 from concentracion.dominio.motor import AccionNoPermitida, Estado
 from concentracion.dominio.plan import Config
-from concentracion.dominio.reloj import RelojSimulado
 from concentracion.dominio.tramos import total_estudio
-from concentracion.ui.estilo import AMARILLO, TINTA, cargar_fuentes
+from concentracion.ui.estilo import AMARILLO, TINTA
 from concentracion.ui.textos import dia_corto, largo, leer_minutos, reloj, semana_corta
 from concentracion.ui.ventana import Ventana
-
-
-class Banco:
-    """Ventana real con reloj simulado: `pasar` hace lo que haría el temporizador."""
-
-    def __init__(self, qtbot, ruta):
-        cargar_fuentes()
-        self.reloj = RelojSimulado(datetime(2027, 1, 13, 12, 0, tzinfo=UTC))
-        self.almacen = Almacen(ruta)
-        self.control = Control(self.almacen, self.reloj)
-        self.ventana = Ventana(self.control, self.almacen.cerrar_interrumpidas())
-        qtbot.addWidget(self.ventana, before_close_func=lambda _: self.soltar())
-        self.ventana.show()
-
-    def soltar(self):
-        """Para que cerrar la ventana al acabar la prueba no pregunte nada."""
-        self.control.motor = None
-
-    @property
-    def pantalla(self):
-        return self.ventana.pantallas.currentWidget()
-
-    def horas(self, minutos):
-        inicio = self.ventana.inicio
-        inicio.pasos.poner(minutos)
-        inicio.pasos.cambiado.emit(minutos)
-
-    def escribir(self, qtbot, tiempo):
-        self.ventana.inicio.horas.selectAll()
-        qtbot.keyClicks(self.ventana.inicio.horas, tiempo)
-
-    def asignatura(self, nombre):
-        self.ventana.inicio._escribir()
-        self.ventana.inicio.nueva.setText(nombre)
-
-    def empezar(self, asignatura="Física", objetivo="", minutos=0):
-        self.horas(minutos)
-        self.asignatura(asignatura)
-        self.ventana.inicio.objetivo.setText(objetivo)
-        self.ventana.inicio.boton_empezar.click()
-        self.ventana.temporizador.stop()  # el tiempo lo lleva la prueba
-
-    def pasar(self, lapso: timedelta):
-        while lapso > timedelta(0):
-            paso = min(lapso, timedelta(seconds=20))
-            self.reloj.avanzar(paso)
-            self.ventana.marcha.latido()
-            lapso -= paso
-
-    def terminar_y_guardar(self):
-        self.ventana.marcha.boton_terminar.click()
-        self.ventana.cierre.boton_guardar.click()
-
-
-@pytest.fixture
-def banco(qtbot, tmp_path):
-    banco = Banco(qtbot, tmp_path / "prueba.db")
-    yield banco
-    banco.almacen.cerrar()
 
 
 def fichas(inicio):
