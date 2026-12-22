@@ -2,15 +2,18 @@
 
 from collections import Counter
 from datetime import date, timedelta
+from pathlib import Path
 
-from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtCore import QStandardPaths, Signal
+from PySide6.QtWidgets import QFileDialog, QVBoxLayout, QWidget
 
 from ..control import Control
+from ..datos.exportar import exportar
 from .piezas import (
     Barras,
     Cifra,
     Pasos,
+    boton,
     cabecera,
     desplazable,
     etiqueta,
@@ -35,17 +38,26 @@ class Diario(QWidget):
         self.semanas = Pasos([0], 0, ("‹", "›"), ("Semana anterior", "Semana siguiente"))
         self.semanas.cambiado.connect(lambda _: self._leer())
         self.total = Cifra(maximo=68)
+        self.meta = parrafo()
+        self.boton_exportar = boton("Exportar", self._exportar, alto=40)
+        self.exportado = parrafo()
         self.barras = Barras("LMXJVSD")
         self.barras.elegido.connect(self._pintar)
         self._zona = desplazable(QWidget())
 
         lamina, caja = pagina()
-        caja.addLayout(cabecera("Diario", self.volver.emit))
-        caja.addSpacing(26)
+        linea = cabecera("Diario", self.volver.emit)
+        linea.addWidget(self.boton_exportar)
+        caja.addLayout(linea)
+        caja.addSpacing(10)
+        caja.addWidget(self.exportado)
+        caja.addSpacing(16)
         caja.addLayout(fila(self.titulo, None, self.semanas))
         caja.addSpacing(6)
         caja.addWidget(self.total)
-        caja.addSpacing(22)
+        caja.addSpacing(6)
+        caja.addWidget(self.meta)
+        caja.addSpacing(16)
         caja.addWidget(self.barras)
         caja.addSpacing(26)
         caja.addWidget(self._zona, 1)
@@ -56,6 +68,9 @@ class Diario(QWidget):
     def mostrar(self) -> None:
         """Se abre siempre por la semana actual."""
         self.semanas.poner(0, [*range(-self._control.semanas_anteriores(), 1)])
+        self.boton_exportar.setVisible(bool(self._control.historial()))
+        self.exportado.hide()
+        self.meta.setVisible(bool(self._control.horas_semana))
         self._leer()
 
     def _leer(self) -> None:
@@ -98,6 +113,9 @@ class Diario(QWidget):
             rotulo = dia_corto(self._dias[elegido])
         self.titulo.setText(rotulo.upper())
         self.total.setText(largo(total))
+        # Solo esta semana: el objetivo de las anteriores pudo ser otro.
+        actual = self.semanas.valor == 0 and elegido is None
+        self.meta.setText(lo_que_falta(total, self._control.horas_semana) if actual else "")
         lista = QWidget()
         caja = QVBoxLayout(lista)
         caja.setContentsMargins(0, 0, 0, 0)
@@ -105,7 +123,6 @@ class Diario(QWidget):
         lineas = self.lineas()
         self._pintar_lineas(caja, lineas)
         if not lineas:
-            actual = self.semanas.valor == 0 and elegido is None
             vacio = "Aquí aparecerá lo que estudies." if actual else "Sin estudio."
             caja.addWidget(parrafo(vacio))
         if intentos := self.intentos():
@@ -115,6 +132,21 @@ class Diario(QWidget):
         caja.addStretch(1)
         self._zona.setWidget(lista)
 
+    def _exportar(self) -> None:
+        documentos = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.DocumentsLocation
+        )
+        propuesta = str(Path(documentos) / "estudio.csv")
+        ruta, _ = QFileDialog.getSaveFileName(self, "Exportar", propuesta, "CSV (*.csv)")
+        if not ruta:
+            return
+        try:
+            exportar(Path(ruta), self._control.historial())
+            self.exportado.setText(f"Guardado en {Path(ruta).name}")
+        except OSError:
+            self.exportado.setText("No se ha podido guardar. Si lo tienes abierto, ciérralo.")
+        self.exportado.show()
+
     @staticmethod
     def _pintar_lineas(caja: QVBoxLayout, lineas: list[tuple[str, str]]) -> None:
         for nombre, dato in lineas:
@@ -123,3 +155,14 @@ class Diario(QWidget):
             linea = fila(frase(nombre), valor)
             linea.setStretch(0, 1)
             caja.addLayout(linea)
+
+
+def lo_que_falta(total: timedelta, horas: int) -> str:
+    """De 20 h. Te faltan 7 h 30 min."""
+    if not horas:
+        return ""
+    # Con los minutos ya redondeados, para que cuadre con el total que se ve encima.
+    faltan = horas * 60 - round(total.total_seconds() / 60)
+    if faltan <= 0:
+        return f"Objetivo de {horas} h cumplido"
+    return f"De {horas} h. Te faltan {largo(timedelta(minutes=faltan))}"

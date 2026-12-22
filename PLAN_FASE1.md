@@ -128,7 +128,7 @@ Comportamiento decidido al construir el paso 4:
 - **Impedir la suspensión** se aplica en bloque, descanso y tiempo extra. A las 2 horas de tiempo extra se deja de impedir, porque parece un olvido; si el PC se suspende, la sesión se pausa.
 - **Las notas** salen en el descanso y en el cierre, y siguen pendientes hasta marcarlas como hechas, aunque cambies de sesión.
 
-Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansar) y Ctrl+Alt+N (nota). En el teclado español Ctrl+Alt equivale a AltGr, por eso se evitan combinaciones como Ctrl+Alt+E, que escribe «€». Si otro programa ya usa un atajo, el registro suele fallar [6]; la app lo avisa al abrirse y en Ajustes. Tampoco deja elegir combinaciones que escriban un carácter en tu teclado.
+**Los atajos de teclado se quitaron después de la fase 3** porque añadían complejidad sin usarse. Así funcionaban: iniciales y configurables, Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansar) y Ctrl+Alt+N (nota). En el teclado español Ctrl+Alt equivale a AltGr, por eso se evitan combinaciones como Ctrl+Alt+E, que escribe «€». Si otro programa ya usa un atajo, el registro suele fallar [6]; la app lo avisa al abrirse y en Ajustes. Tampoco deja elegir combinaciones que escriban un carácter en tu teclado.
 
 ## 7. Qué comprobarás a mano
 
@@ -137,13 +137,13 @@ Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansa
 - [ ] Dejarlo en marcha 35 minutos, volver y cerrar: sugiere recortar justo ese rato.
 - [ ] Suspender 10 minutos desde el menú Inicio (y cerrando la tapa, si es un portátil): no suman.
 - [ ] Matar la app desde el Administrador de tareas a mitad de bloque: al reabrir faltan 15 segundos como máximo.
-- [ ] Los atajos responden con Edge a pantalla completa y, al guardar una nota, vuelves a Edge.
+- [ ] Al guardar una nota desde el menú del icono, vuelves a Edge.
 - [ ] Con la ventana cerrada, el mini contador se ve encima de otros programas y el icono está junto al reloj.
 - [ ] El ejecutable arranca en una cuenta de Windows sin Python.
 
 ## 8. Asuntos para fases posteriores
 
-Los tres primeros están resueltos en `PLAN_FASE2.md` y el de la fase 3, en `PLAN_FASE3.md`.
+Los tres primeros están resueltos en `PLAN_FASE2.md`, el de la fase 3 en `PLAN_FASE3.md` y el de la fase 4 en `PLAN_FASE4.md`.
 
 - **Antes de la fase 2, caducidad.** La tabla de límites dice que, si se mata la app durante un bloque, el bloqueo dura hasta el final previsto. En un bloque de 50 minutos pueden ser 49. El criterio de aceptación dice «10 minutos como máximo, o al final previsto», que se lee de otra forma. Conviene separarlo en dos criterios.
 - **Antes de la fase 2, pausa.** No está escrito si el bloqueo sigue durante la pausa. Si se levanta sin límite, un clic basta para saltárselo.

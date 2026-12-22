@@ -1,6 +1,6 @@
 # Temporizador de concentración para Windows
 
-`SPEC.md` es la especificación original. `PLAN_FASE1.md`, `PLAN_FASE2.md` y `PLAN_FASE3.md` recogen las decisiones posteriores: donde difieran, manda el plan más reciente.
+`SPEC.md` es la especificación original. `PLAN_FASE1.md` a `PLAN_FASE4.md` recogen las decisiones posteriores: donde difieran, manda el plan más reciente.
 
 ## Órdenes
 
@@ -18,4 +18,6 @@ pytest -v
 - La versión está en `pyproject.toml` y en `edge/extension/manifest.json`. Súbela en los dos al cambiar la extensión: así la aplicación pide a Edge que la recargue.
 - El total de estudio se calcula siempre desde los tramos y nunca se guarda aparte. Las pruebas lo comparan con un resultado conocido de antemano.
 - Nada se borra al recortar: el tiempo pasa a un tramo `descartado` que recuerda su tipo original.
+- Cada ejecución fallida en GitHub Actions le manda un correo al dueño del repositorio. Sube solo lo que ya pasa en local. Para probar algo que solo se ve en Windows, usa una rama temporal con `continue-on-error: true` en el trabajo: así la ejecución no cuenta como fallida. Lee el resultado en el registro, porque la marca saldrá verde igualmente.
+- La interfaz es lo más sencilla posible: antes de añadir un botón o un ajuste, mira si puede salir de lo que ya hay. No hay atajos de teclado.
 - Una fase cada vez. Cada paso acaba con las pruebas en verde y la lista de lo que hay que comprobar a mano en Windows.

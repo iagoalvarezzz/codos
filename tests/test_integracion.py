@@ -1,4 +1,4 @@
-"""Bandeja, mini contador, atajos, notas, suspensión y ausencias, con un Windows simulado."""
+"""Bandeja, mini contador, notas, suspensión y ausencias, con un Windows simulado."""
 
 from datetime import timedelta
 
@@ -23,84 +23,20 @@ def estado(banco):
     return banco.control.motor.estado
 
 
-# Atajos
-
-
-def test_los_atajos_mandan_sobre_la_sesion(banco):
-    atajo = banco.sistema.atajo.emit
-    assert banco.sistema.registrados["pausar"] == "Ctrl+Alt+P"
-    atajo("pausar")  # sin sesión no hace nada malo
-    banco.empezar()
-    atajo("descansar")  # todavía no toca
-    assert estado(banco) is Estado.BLOQUE
-    atajo("pausar")
-    assert estado(banco) is Estado.PAUSA
-    atajo("pausar")
-    assert estado(banco) is Estado.BLOQUE
-    banco.pasar(m(25))
-    atajo("descansar")
-    assert estado(banco) is Estado.DESCANSO
-    atajo("descansar")
-    assert estado(banco) is Estado.ENTRE_BLOQUES
-    atajo("descansar")
-    assert estado(banco) is Estado.BLOQUE
-
-
-def pulsar(qtbot, pieza, tecla, modificadores):
-    pieza.click()
-    qtbot.keyClick(pieza, tecla, modificadores)
-
-
-def test_cambiar_un_atajo(banco, qtbot):
-    ctrl, alt = Qt.KeyboardModifier.ControlModifier, Qt.KeyboardModifier.AltModifier
-    ajustes, sistema = banco.ventana.ajustes, banco.sistema
-    banco.ventana._ir(ajustes)
-    pieza = ajustes.atajos["pausar"]
-    pieza.click()
-    assert sistema.registrados == {}  # si no, saltaría el atajo en vez de leerse
-    qtbot.keyClick(pieza, Qt.Key.Key_K)  # sin Ctrl ni Alt no vale
-    assert ajustes.valores["pausar"].text() == "Ctrl+Alt+P"
-    qtbot.keyClick(pieza, Qt.Key.Key_K, ctrl | alt)
-    assert ajustes.valores["pausar"].text() == "Ctrl+Alt+K"
-    assert sistema.registrados["pausar"] == "Ctrl+Alt+K"
-    assert not ajustes.problema.isVisible()
-
-    pulsar(qtbot, pieza, Qt.Key.Key_D, ctrl | alt)
-    assert ajustes.problema.text() == "Ctrl+Alt+D ya es otro atajo."
-    pulsar(qtbot, pieza, Qt.Key.Key_E, ctrl | alt)
-    assert "escribe un carácter" in ajustes.problema.text()
-    sistema.ocupadas = {"Ctrl+Alt+J"}
-    pulsar(qtbot, pieza, Qt.Key.Key_J, ctrl | alt)
-    assert ajustes.problema.text().startswith("Ctrl+Alt+J: lo usa otro programa")
-    pulsar(qtbot, pieza, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier)
-    assert sistema.registrados["pausar"] == "Ctrl+Alt+J"
-    pulsar(qtbot, pieza, Qt.Key.Key_Delete, Qt.KeyboardModifier.NoModifier)
-    assert "pausar" not in sistema.registrados
-    assert ajustes.valores["pausar"].text() == "Sin atajo"
-
-
-def test_avisa_al_abrir_si_otro_programa_usa_un_atajo(banco, qtbot):
-    sistema = SistemaFalso()
-    sistema.ocupadas = {"Ctrl+Alt+N"}
-    otra = Ventana(banco.control, sistema=sistema)
-    qtbot.addWidget(otra)
-    assert otra.inicio.aviso.text().startswith("Ctrl+Alt+N: lo usa otro programa")
-
-
 # Notas
 
 
 def test_nota_rapida_y_verla_en_el_descanso(banco, qtbot):
     marcha, nota = banco.ventana.marcha, banco.ventana.nota
     banco.empezar()
-    banco.sistema.atajo.emit("nota")
+    marcha.nota.emit()
     assert nota.isVisible()
     qtbot.keyClicks(nota.campo, "Mirar  el correo")
     qtbot.keyClick(nota.campo, Qt.Key.Key_Return)
     assert not nota.isVisible()
     assert banco.sistema.activada == 77  # vuelve al programa de antes
     assert estado(banco) is Estado.BLOQUE
-    banco.sistema.atajo.emit("nota")
+    marcha.nota.emit()
     qtbot.keyClicks(nota.campo, "Esto no")
     qtbot.keyClick(nota.campo, Qt.Key.Key_Escape)
     assert not marcha.notas.isVisible()
@@ -172,8 +108,9 @@ def test_arrastrar_el_mini_recuerda_el_sitio_y_no_abre(con_bandeja, qtbot):
     qtbot.mouseRelease(v.mini, boton, pos=QPoint(10, 10))
     assert not v.isVisible()
     assert v.mini.pos() == QPoint(150, 130)
+    banco.soltar()
     otra = Ventana(banco.control, sistema=SistemaFalso())
-    qtbot.addWidget(otra, before_close_func=lambda _: banco.soltar())
+    qtbot.addWidget(otra)
     assert otra.mini.pos() == QPoint(150, 130)
     # Si ese monitor ya no está, vuelve a la pantalla principal.
     otra.mini.colocar(QPoint(90_000, 90_000))
@@ -216,9 +153,9 @@ def test_el_menu_ofrece_lo_que_toca(banco):
 def test_mantiene_despierto_el_pc_solo_cuando_hace_falta(banco):
     banco.empezar()
     assert banco.sistema.despierto
-    banco.sistema.atajo.emit("pausar")
+    banco.ventana.marcha.alternar_pausa()
     assert not banco.sistema.despierto
-    banco.sistema.atajo.emit("pausar")
+    banco.ventana.marcha.alternar_pausa()
     banco.pasar(m(25))
     banco.pasar(m(119))
     assert banco.sistema.despierto
@@ -310,7 +247,7 @@ def test_una_ausencia_durante_la_pausa_no_cuenta(banco):
     banco.sistema.quieto = timedelta(0)
     banco.empezar()
     banco.pasar(m(5))
-    banco.sistema.atajo.emit("pausar")
+    banco.ventana.marcha.alternar_pausa()
     ausentarse(banco, 60)
     banco.ventana.marcha.boton_terminar.click()
     assert banco.ventana.cierre.ausencias == []

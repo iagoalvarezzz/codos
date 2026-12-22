@@ -1,0 +1,67 @@
+# Plan de la fase 4: perfiles, modo estricto y estadísticas
+
+Recoge las decisiones tomadas al construir la fase 4 de `SPEC.md`. Donde difieran, manda este documento.
+
+Etiquetas: **Hecho** (comprobado aquí), **Inferencia** (deducido) y **Supuesto** (sin comprobar).
+
+## 1. Decisiones
+
+Después de probar la fase 3 pediste menos complejidad y quitar los atajos de teclado. Por eso la fase 4 no añade botones a la pantalla de inicio, y Ajustes enseña menos que antes.
+
+| N.º | Decisión | Motivo |
+|---|---|---|
+| D1 | Se quitan los atajos de teclado. La nota rápida sigue en el botón **Nota** y en el menú del icono | Lo pediste |
+| D2 | Un perfil es una asignatura con ajustes propios. No hay otra lista de perfiles que elegir | Al tocar la asignatura en el inicio ya se cambia de perfil |
+| D3 | Las asignaturas sin perfil usan el general, que es lo que ya tenías configurado | Si no creas ninguno, todo sigue igual |
+| D4 | Cada perfil tiene sus duraciones, sus webs, sus programas y su modo **Bloquear** o **Permitir solo** | Lo dice la especificación |
+| D5 | Un perfil nuevo empieza como copia del general. Al quitarlo deja de usarse, pero si lo vuelves a crear aparece como estaba | Quitarlo sin querer no pierde las listas |
+| D6 | El perfil no se ofrece hasta que hay dos asignaturas | Con una sola no hay nada que distinguir |
+| D7 | «Antes de tiempo» es antes de cumplir las horas previstas. En **Libre**, antes de acabar el bloque | Es lo que te propusiste al empezar |
+| D8 | El modo estricto vale para todas las asignaturas, viene apagado y no se cambia con una sesión en marcha | Si se pudiera quitar a mitad, no serviría |
+| D9 | Durante la espera el tiempo sigue contando. Al salir se puede recortar, como siempre | Si te arrepientes de salir, no has perdido nada |
+| D10 | El objetivo de horas es semanal y para el total. Se ve en **Diario**, solo en la semana actual | El de las semanas pasadas pudo ser otro |
+| D11 | El CSV lleva una línea por día y asignatura, en minutos, con punto y coma y coma decimal | Es lo que espera Excel con Windows en español de España (inferencia) |
+| D12 | El descanso usa la pantalla de siempre, con una invitación a levantarte que cambia cada vez | No hace falta otra ventana ni pulsar nada |
+| D13 | El descanso largo, su frecuencia, el aviso de tiempo extra y **Abrir con Windows** pasan a **Más ajustes** | Se tocan una vez |
+
+## 2. Salida de emergencia
+
+`PLAN_FASE1.md` dejó sin definir qué era. Queda así: el modo estricto pone un obstáculo y nunca te deja sin ordenador.
+
+- Esperar un minuto y escribir la frase funciona siempre, sin conexión y sin contraseña.
+- Lo que es de Windows no se cierra nunca, así que el Administrador de tareas está a mano. Si terminas la aplicación desde ahí, deja de cerrar programas en el acto y las webs quedan libres en 10 minutos como máximo.
+- Apagar o reiniciar el PC no pregunta nada y guarda lo estudiado.
+
+Terminarla desde el Administrador de tareas también sirve para saltarse el modo estricto. Está escrito como límite en `SPEC.md` y se acepta.
+
+## 3. Datos
+
+La base de datos pasa a la versión 5. Las tablas `ajuste`, `web` y `programa` llevan ahora una columna `perfil`: 0 es el general y los demás son el número de la asignatura. La tabla `perfil` dice qué asignaturas tienen el suyo.
+
+La actualización conserva lo que hubiera. Una versión anterior de la aplicación no podrá abrir los datos una vez actualizados y lo dirá al arrancar.
+
+El CSV se calcula desde los tramos, igual que el diario. Redondea a la centésima de minuto, o sea, 0,3 segundos por línea como máximo.
+
+## 4. Pruebas
+
+| Criterio de la especificación | Prueba |
+|---|---|
+| Cambiar de perfil cambia listas y duraciones | `test_cambiar_de_perfil_cambia_listas_y_duraciones` |
+| En modo estricto, salir exige la espera y la frase | `test_salir_exige_la_espera_y_la_frase`, `test_salir_del_todo_tambien_cuesta`, `test_pausar_o_descansar_no_lo_salta` |
+| La salida de emergencia sigue disponible | `test_la_salida_de_emergencia_sigue_disponible`, `test_apagar_windows_guarda_sin_preguntar`, `test_sin_noticias_de_la_aplicacion_el_bloqueo_caduca` |
+| El CSV exportado suma lo mismo que el panel | `test_el_csv_suma_lo_mismo_que_el_panel`, con 18 días, recortes y sesiones que cruzan la medianoche |
+
+`test_actualizar_desde_la_fase_3_conserva_los_datos` comprueba la actualización de los datos.
+
+## 5. Qué comprobarás a mano
+
+1. **Actualizar.** Abre la versión nueva: deben seguir tus asignaturas, tu diario y tus listas.
+2. **Perfil.** En **Ajustes**, junto a **General**, pulsa **+** y elige una asignatura. Cámbiale el bloque y una web. Al tocarla en el inicio cambia el reparto, y al estudiar otra vuelve lo general.
+3. **Modo estricto.** Actívalo, empieza y pulsa **Terminar**. Prueba también con **Salir**, en el icono junto al reloj.
+4. **Emergencia.** Con el modo estricto en marcha, termina la aplicación desde el Administrador de tareas. Al reabrirla, lo estudiado está guardado.
+5. **CSV.** En **Diario**, **Exportar**, guárdalo y ábrelo con Excel. Deben salir tres columnas, y las sumas deben coincidir. Vuelve a exportar sin cerrar Excel: debe decirte que no ha podido.
+6. **Descanso.** Aparece la invitación a levantarte y cambia en el siguiente.
+
+## 6. Qué queda
+
+La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

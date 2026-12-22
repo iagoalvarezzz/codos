@@ -9,7 +9,18 @@ from ..dominio.bloqueo import mostrar_web
 from ..edge.servidor import ServidorEdge
 from ..sistema.base import Sistema
 from .estilo import texto
-from .piezas import Flujo, boton, cabecera, desplazable, etiqueta, fila, frase, pagina, parrafo
+from .piezas import (
+    Flujo,
+    SoloPara,
+    boton,
+    cabecera,
+    desplazable,
+    etiqueta,
+    fila,
+    frase,
+    pagina,
+    parrafo,
+)
 
 SUGERENCIAS = (
     "youtube.com",
@@ -50,6 +61,7 @@ class Webs(QWidget):
         self._edge = edge
         self._guia = False
 
+        self.para = SoloPara()
         self.fichas = Flujo()
         self.nueva = QLineEdit(placeholderText="Añade otra: marca.com")
         self.nueva.setFont(texto())
@@ -71,6 +83,7 @@ class Webs(QWidget):
         caja.setContentsMargins(0, 0, 0, 0)
         caja.setSpacing(0)
         caja.addSpacing(14)
+        caja.addWidget(self.para)
         caja.addWidget(etiqueta("Bloqueadas al estudiar"))
         caja.addSpacing(12)
         caja.addLayout(self.fichas)
@@ -106,6 +119,7 @@ class Webs(QWidget):
         exterior.addWidget(lamina)
 
     def mostrar(self) -> None:
+        self.para.poner(self._control.perfil)
         self._guia = False
         self.nueva.clear()
         self.problema.hide()

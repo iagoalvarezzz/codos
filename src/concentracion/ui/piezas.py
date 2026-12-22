@@ -22,6 +22,15 @@ from .estilo import texto, titular
 MARGEN = 24
 
 
+def ficha(nombre: str, accion: Callable[[], None], antes: str = "") -> QPushButton:
+    """Botón con un nombre que no es nuestro: se recorta si es largo y se respeta el «&»."""
+    pieza = boton("", accion, alto=38)
+    corto = pieza.fontMetrics().elidedText(nombre, Qt.TextElideMode.ElideRight, 280)
+    pieza.setText(antes + corto.replace("&", "&&"))  # Qt usa «&» para marcar atajos
+    pieza.setAccessibleName(nombre)
+    return pieza
+
+
 def etiqueta(contenido: str = "") -> QLabel:
     """Rótulo pequeño en mayúsculas encima de una cifra."""
     rotulo = QLabel(contenido.upper())
@@ -100,6 +109,22 @@ def cabecera(titulo: str, volver: Callable) -> QHBoxLayout:
     linea = fila(boton("Volver", volver, alto=40), frase(titulo, 26), espacio=14)
     linea.setStretch(1, 1)
     return linea
+
+
+class SoloPara(QLabel):
+    """Recuerda que lo que se está cambiando es de una sola asignatura."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFont(texto())
+        self.setWordWrap(True)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setContentsMargins(0, 0, 0, 20)
+        self.hide()
+
+    def poner(self, asignatura: str) -> None:
+        self.setText(f"Solo para {asignatura}")
+        self.setVisible(bool(asignatura))
 
 
 class Cifra(QLabel):

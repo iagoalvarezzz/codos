@@ -30,6 +30,7 @@ from .marcha import PRINCIPAL, Marcha
 from .mini import Mini
 from .notas import NotaRapida
 from .programas import Programas
+from .salida import SalidaEstricta
 from .textos import hora
 from .webs import Webs
 
@@ -60,6 +61,7 @@ class Ventana(QMainWindow):
 
         self.inicio = Inicio(control, self.edge)
         self.marcha = Marcha(control, self.edge)
+        self.salida = SalidaEstricta(control)
         self.cierre = Cierre(control)
         self.diario = Diario(control)
         self.ajustes = Ajustes(control, self.sistema)
@@ -69,6 +71,7 @@ class Ventana(QMainWindow):
         for pantalla in (
             self.inicio,
             self.marcha,
+            self.salida,
             self.cierre,
             self.diario,
             self.ajustes,
@@ -93,20 +96,21 @@ class Ventana(QMainWindow):
         self.inicio.ajustes.connect(self.abrir_ajustes)
         self.diario.volver.connect(self.volver)
         self.ajustes.volver.connect(self.volver)
-        self.ajustes.atajos_cambiados.connect(self._registrar_atajos)
         self.ajustes.webs.connect(self.abrir_webs)
         self.webs.volver.connect(self.abrir_ajustes)
         self.ajustes.programas.connect(self.abrir_programas)
         self.programas.volver.connect(self.abrir_ajustes)
         self.edge.intento.connect(self.control.registrar_intento)
         self.edge.cambiado.connect(self._edge_cambia)
-        self.marcha.terminar.connect(self.terminar)
+        self.marcha.terminar.connect(self.pedir_terminar)
+        self.salida.seguir.connect(lambda: self._ir(self.marcha))
+        self.salida.terminar.connect(self.terminar)
         self.marcha.avisado.connect(self._avisar)
         self.marcha.pintada.connect(self._sincronizar)
+        self.marcha.pintada.connect(self._pintar_salida)
         self.marcha.nota.connect(self.nota.abrir)
         self.cierre.guardar.connect(self.guardar)
         self.sistema.se_suspende.connect(self._suspender)
-        self.sistema.atajo.connect(self._atajo)
         self.sistema.abrir.connect(self.abrir)
 
         self.temporizador = QTimer(self)
@@ -116,18 +120,12 @@ class Ventana(QMainWindow):
         self._hora_inicio.setInterval(10_000)
         self._hora_inicio.timeout.connect(self.inicio.actualizar_hora)
         self.volver()
-        avisos = []
         if interrumpidas:
             ultima = interrumpidas[-1]
-            avisos.append(
+            self.inicio.aviso.setText(
                 f"La sesión de {ultima.asignatura} se cortó. "
                 f"Está guardada hasta las {hora(ultima.fin)}."
             )
-        if ocupados := self._registrar_atajos():
-            combinaciones = " y ".join(control.atajos[n] for n in ocupados)
-            avisos.append(f"{combinaciones}: lo usa otro programa. Cámbialo en Ajustes.")
-        if avisos:
-            self.inicio.aviso.setText("\n".join(avisos))
             self.inicio.aviso.show()
 
     # Pantallas
@@ -185,6 +183,23 @@ class Ventana(QMainWindow):
         self.marcha.mostrar()
         self._ir(self.marcha)
         self.temporizador.start()
+
+    def pedir_terminar(self) -> None:
+        if not self.control.cuesta_salir:
+            self.terminar()
+        elif self.pantallas.currentWidget() is not self.salida:
+            self.salida.mostrar()
+            self._ir(self.salida)
+            self.salida.campo.setFocus()
+
+    def _pintar_salida(self) -> None:
+        if self.pantallas.currentWidget() is not self.salida:
+            return
+        if self.control.cuesta_salir:
+            self.salida.pintar()
+        else:
+            # Mientras esperaba ha cumplido lo previsto: ya puede terminar sin más.
+            self._ir(self.marcha)
 
     def terminar(self) -> None:
         self.temporizador.stop()
@@ -264,7 +279,13 @@ class Ventana(QMainWindow):
             Orden.FORZAR: self.sistema.forzar_cierre,
         }
         for orden, programa in self.control.vigilar(self.sistema.programas_abiertos):
-            if not cerrar[orden](programa.exe) and self.control.no_se_deja(programa.exe):
+            if cerrar[orden](programa.exe):
+                continue
+            # Aunque no se le pueda pedir, forzarlo puede ir bien: antes de decir nada, se prueba.
+            falta_forzar = (
+                orden is Orden.PEDIR and programa.exe in self.control.reglas_ahora().forzados
+            )
+            if not falta_forzar and self.control.no_se_deja(programa.exe):
                 self._globo(
                     f"No puedo cerrar {programa.nombre}",
                     "Está abierto como administrador. Ciérralo tú.",
@@ -286,22 +307,6 @@ class Ventana(QMainWindow):
         if self._estudiando:
             self.marcha.suspender()
 
-    def _registrar_atajos(self) -> set[str]:
-        """Devuelve los que ya usa otro programa."""
-        ocupados = self.sistema.poner_atajos({n: c for n, c in self.control.atajos.items() if c})
-        self.ajustes.poner_ocupados(ocupados)
-        return ocupados
-
-    def _atajo(self, nombre: str) -> None:
-        if nombre == "nota":
-            self.nota.abrir()
-        elif not self._estudiando:
-            self.abrir()
-        elif nombre == "pausar":
-            self.marcha.alternar_pausa()
-        else:
-            self.marcha.hacer_principal()
-
     # Cierre
 
     def _confirmar_salida(self) -> bool:
@@ -318,6 +323,9 @@ class Ventana(QMainWindow):
         """Salir del todo, desde la bandeja o el mini contador."""
         if self._estudiando:
             self.abrir()
+            if self.control.cuesta_salir:
+                self.pedir_terminar()
+                return
             if not self._confirmar_salida():
                 return
         self._acabar()
@@ -330,7 +338,6 @@ class Ventana(QMainWindow):
             self.control.archivar(self.cierre.recorte, None, self.cierre.descontadas)
         self.edge.cerrar()
         self.sistema.mantener_despierto(False)
-        self.sistema.poner_atajos({})
         for pieza in (self.mini, self.nota, self.aviso, self.bandeja):
             pieza.hide()
         self.hide()
@@ -344,6 +351,9 @@ class Ventana(QMainWindow):
             if not self.control.preferencia("aviso_bandeja"):
                 self.control.guardar_preferencia("aviso_bandeja", "1")
                 self._globo("Sigo contando", "Ábreme desde este icono, junto al reloj.")
+        elif self._estudiando and self.control.cuesta_salir:
+            evento.ignore()
+            self.pedir_terminar()
         elif self._estudiando and not self._confirmar_salida():
             evento.ignore()
         else:

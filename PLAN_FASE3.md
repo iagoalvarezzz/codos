@@ -34,7 +34,8 @@ Etiquetas: **Hecho** (comprobado aquí o en la fuente citada), **Inferencia** (d
 
 | Límite | Qué ocurre | Tipo |
 |---|---|---|
-| Programas abiertos como administrador | Windows no deja cerrarlos desde una aplicación normal [5]. Sale un aviso para que lo cierres tú | Hecho |
+| Programas abiertos como administrador, sin **Forzar** | Windows no deja pedirles el cierre desde una aplicación normal [5]. Sale un aviso para que lo cierres tú | Hecho |
+| Programas abiertos como administrador, con **Forzar** | Se intenta. El nivel de integridad no lo impide [7], pero sus permisos pueden hacerlo, y entonces sale el mismo aviso | Sin comprobar en un PC con control de cuentas |
 | Programas que viven en la carpeta de Windows, como el Bloc de notas clásico | No se pueden bloquear | Hecho |
 | Aplicaciones antiguas de la Tienda minimizadas | Se detectan al restaurarlas | Supuesto |
 | Otro escritorio virtual | El programa se detecta al pasar a ese escritorio | Inferencia |
@@ -53,7 +54,7 @@ Etiquetas: **Hecho** (comprobado aquí o en la fuente citada), **Inferencia** (d
 | Ningún proceso del sistema se ve afectado | `test_lo_que_es_de_windows_ni_se_ve_ni_se_cierra`, `test_con_solo_permitidos_no_entra_nada_de_windows`, `test_lo_que_es_de_windows_no_se_toca` |
 | Con un documento sin guardar y sin forzar, no se pierde nada | `test_con_algo_sin_guardar_pregunta_y_se_le_espera`, `test_un_documento_sin_guardar_no_se_pierde` |
 
-En la máquina de pruebas, el aviso salió 0,28 segundos después de abrirse el programa y el cierre se pidió 9,99 segundos después del aviso. También se cierra ahí Google Chrome, con la misma orden que recibe al pulsar la X.
+En la máquina de pruebas, en cuatro ejecuciones, el aviso salió entre 0,22 y 0,36 segundos después de abrirse el programa y el cierre se pidió entre 9,99 y 10,74 segundos después del aviso. Se mira una vez por segundo, así que puede variar hasta un segundo. También se cierra ahí Google Chrome, con la misma orden que recibe al pulsar la X.
 
 ## 5. Qué comprobarás a mano
 
@@ -74,3 +75,4 @@ En la máquina de pruebas, el aviso salió 0,28 segundos después de abrirse el 
 4. Microsoft Learn: [TerminateProcess](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-terminateprocess)
 5. Microsoft Learn: [PostMessage y los niveles de integridad](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-postmessagew)
 6. Microsoft Learn: [Registro de navegadores](https://learn.microsoft.com/en-us/windows/win32/shell/reg-middleware-apps)
+7. Microsoft Learn: [Qué puede hacer un proceso con otro de más integridad](https://learn.microsoft.com/en-us/previous-versions/dotnet/articles/bb625962%28v=msdn.10%29)

@@ -3,6 +3,7 @@ from pathlib import Path
 
 from concentracion.control import Control
 from concentracion.datos.almacen import Almacen
+from concentracion.dominio.estricto import FRASE
 from concentracion.dominio.programas import Programa
 from concentracion.dominio.reloj import RelojSimulado
 from concentracion.edge.servidor import ServidorEdge
@@ -14,7 +15,6 @@ from concentracion.ui.ventana import Ventana
 class SistemaFalso(Sistema):
     """Apunta lo que se le pide y deja simular lo que haría Windows."""
 
-    hay_atajos = True
     hay_arranque = True
     hay_edge = True
     hay_programas = True
@@ -23,13 +23,11 @@ class SistemaFalso(Sistema):
         super().__init__()
         self.quieto = None  # tiempo sin tocar el PC
         self.despierto = False
-        self.registrados = {}
-        self.ocupadas = set()  # combinaciones de otros programas
         self.arranque = False
         self.activada = None
         self.edge_preparado = 0
         # Programas abiertos y qué hacen al pedirles el cierre: "cierra", "pregunta",
-        # "se esconde" o "no se deja". Los escondidos siguen en marcha sin ventana.
+        # "se esconde", "no se deja" o "ni a la fuerza". Los escondidos siguen sin ventana.
         self.programas = {}
         self.escondidos = {}
         self.instalados = []  # navegadores
@@ -52,7 +50,7 @@ class SistemaFalso(Sistema):
         self.pedidos.append(exe)
         for nombre, al_cerrar in list(self.programas.items()):
             if f"{nombre.lower()}.exe" == exe:
-                if al_cerrar == "no se deja":
+                if al_cerrar in ("no se deja", "ni a la fuerza"):
                     return False
                 if al_cerrar != "pregunta":
                     del self.programas[nombre]
@@ -62,6 +60,8 @@ class SistemaFalso(Sistema):
 
     def forzar_cierre(self, exe):
         self.forzados.append(exe)
+        if "ni a la fuerza" in self.programas.values():
+            return False
         for abiertos in (self.programas, self.escondidos):
             for nombre in [n for n in abiertos if f"{n.lower()}.exe" == exe]:
                 del abiertos[nombre]
@@ -75,13 +75,6 @@ class SistemaFalso(Sistema):
 
     def mantener_despierto(self, activo):
         self.despierto = activo
-
-    def poner_atajos(self, atajos):
-        self.registrados = atajos
-        return {n for n, c in atajos.items() if c in self.ocupadas}
-
-    def escribe_un_caracter(self, combinacion):
-        return combinacion == "Ctrl+Alt+E"
 
     def ventana_activa(self):
         return 77
@@ -167,6 +160,12 @@ class Banco:
     def segundos(self, cuantos):
         """Al ritmo real del temporizador, cuatro veces por segundo."""
         self.pasar(timedelta(seconds=cuantos), timedelta(milliseconds=250))
+
+    def pedir_salida(self, frase=FRASE, espera=60):
+        """Modo estricto: pulsa Terminar, espera y escribe."""
+        self.ventana.marcha.boton_terminar.click()
+        self.segundos(espera)
+        self.ventana.salida.campo.setText(frase)
 
     def terminar_y_guardar(self):
         self.ventana.marcha.boton_terminar.click()
