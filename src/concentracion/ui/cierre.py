@@ -7,7 +7,6 @@ from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
 from ..control import Control
 from ..datos.almacen import Resultado
-from ..dominio.bloqueo import mostrar_web
 from ..dominio.inactividad import Ausencia
 from .notas import Notas
 from .piezas import Cifra, Pasos, boton, etiqueta, fila, frase, pagina, parrafo
@@ -72,7 +71,7 @@ class Cierre(QWidget):
         self.pasos.poner(0)
         intentos = self._control.intentos_sesion().most_common()
         self.intentos.setText(
-            "Intentos bloqueados: " + " · ".join(f"{mostrar_web(w)} {n}" for w, n in intentos)
+            "Intentos bloqueados: " + " · ".join(f"{nombre} {n}" for nombre, n in intentos)
         )
         self.intentos.setVisible(bool(intentos))
         self._pintar_ausencias()

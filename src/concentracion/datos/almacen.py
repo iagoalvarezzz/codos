@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
 
+from ..dominio.programas import Programa
 from ..dominio.tramos import TipoTramo, Tramo
 from .esquema import migrar
 
@@ -195,6 +196,26 @@ class Almacen:
             self._con.execute("DELETE FROM web")
             self._con.executemany("INSERT INTO web (dominio) VALUES (?)", [(w,) for w in webs])
 
+    # Programas
+
+    def programas(self, lista: str) -> list[Programa]:
+        filas = self._con.execute(
+            "SELECT exe, nombre, forzar FROM programa WHERE lista = ?"
+            " ORDER BY nombre COLLATE NOCASE",
+            (lista,),
+        )
+        return [Programa(exe, nombre, bool(forzar)) for exe, nombre, forzar in filas]
+
+    def guardar_programas(self, lista: str, programas: Iterable[Programa]) -> None:
+        with self._con:
+            self._con.execute("DELETE FROM programa WHERE lista = ?", (lista,))
+            self._con.executemany(
+                "INSERT INTO programa (lista, exe, nombre, forzar) VALUES (?, ?, ?, ?)",
+                [(lista, p.exe, p.nombre, p.forzar) for p in programas],
+            )
+
+    # Intentos
+
     def anotar_intento(self, sesion_id: int, hora: datetime, tipo: str, destino: str) -> None:
         with self._con:
             self._con.execute(
@@ -203,18 +224,19 @@ class Almacen:
                 (sesion_id, _a_entero(hora), tipo, destino),
             )
 
-    def intentos_entre(self, desde: datetime, hasta: datetime) -> list[tuple[datetime, str]]:
+    def intentos_entre(self, desde: datetime, hasta: datetime) -> list[tuple[datetime, str, str]]:
+        """Cuándo, de qué tipo («web» o «programa») y qué se quería abrir."""
         filas = self._con.execute(
-            "SELECT hora, destino FROM intento_bloqueado WHERE hora >= ? AND hora < ?",
+            "SELECT hora, tipo, destino FROM intento_bloqueado WHERE hora >= ? AND hora < ?",
             (_a_entero(desde), _a_entero(hasta)),
         )
-        return [(_a_fecha(hora), destino) for hora, destino in filas]
+        return [(_a_fecha(hora), tipo, destino) for hora, tipo, destino in filas]
 
-    def intentos(self, sesion_id: int) -> list[str]:
+    def intentos(self, sesion_id: int) -> list[tuple[str, str]]:
         filas = self._con.execute(
-            "SELECT destino FROM intento_bloqueado WHERE sesion_id = ?", (sesion_id,)
+            "SELECT tipo, destino FROM intento_bloqueado WHERE sesion_id = ?", (sesion_id,)
         )
-        return [f[0] for f in filas]
+        return filas.fetchall()
 
     # Ajustes
 

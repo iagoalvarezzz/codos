@@ -7,7 +7,6 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..control import Control
-from ..dominio.bloqueo import mostrar_web
 from .piezas import (
     Barras,
     Cifra,
@@ -84,11 +83,11 @@ class Diario(QWidget):
         return [(nombre, largo(tiempo)) for nombre, tiempo in orden]
 
     def intentos(self) -> list[tuple[str, str]]:
-        """Webs que se han intentado abrir en lo elegido, de más a menos veces."""
+        """Webs y programas que se han intentado abrir en lo elegido, de más a menos veces."""
         elegido = self.barras.seleccion
         dias = self._dias if elegido is None else [self._dias[elegido]]
         suma = sum((self._intentos.get(dia, Counter()) for dia in dias), Counter())
-        return [(mostrar_web(web), str(veces)) for web, veces in suma.most_common()]
+        return [(nombre, str(veces)) for nombre, veces in suma.most_common()]
 
     def _pintar(self, elegido: int | None) -> None:
         dias = self._dias if elegido is None else [self._dias[elegido]]

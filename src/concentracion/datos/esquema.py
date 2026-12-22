@@ -64,6 +64,15 @@ MIGRACIONES = [
     );
     CREATE INDEX intento_hora ON intento_bloqueado (hora);
     """,
+    """
+    CREATE TABLE programa (
+        lista TEXT NOT NULL CHECK (lista IN ('bloquear', 'permitir')),
+        exe TEXT NOT NULL,
+        nombre TEXT NOT NULL,
+        forzar INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (lista, exe)
+    ) WITHOUT ROWID;
+    """,
 ]
 
 

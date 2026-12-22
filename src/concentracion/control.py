@@ -1,21 +1,27 @@
 """Une el motor con el almacén. No sabe nada de la interfaz."""
 
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from contextlib import suppress
 from datetime import date, datetime, timedelta
 
 from .ajustes import guardar_atajo, guardar_config, leer_atajos, leer_config
 from .datos.almacen import Almacen, Nota, Resultado
-from .dominio.bloqueo import Bloqueo, leer_web
+from .dominio.bloqueo import Bloqueo, leer_web, mostrar_web
 from .dominio.inactividad import UMBRAL, Ausencia, DetectorInactividad
 from .dominio.informes import dia_de, inicio_del_dia, totales
 from .dominio.motor import AccionNoPermitida, Aviso, Estado, Motor
 from .dominio.plan import Config
+from .dominio.programas import Orden, Programa, Reglas, Vigilante
 from .dominio.reloj import Instante, Reloj
 from .dominio.tramos import Tramo, descartar, descartar_final, estudio_entre, total_estudio
 
 GUARDAR_CADA = timedelta(seconds=15)
+MIRAR_CADA = timedelta(seconds=1)
+
+
+def _legible(tipo: str, destino: str) -> str:
+    return mostrar_web(destino) if tipo == "web" else destino
 
 
 class Control:
@@ -36,6 +42,9 @@ class Control:
         self.objetivo = ""
         self._sesion_id = 0
         self._webs_sesion: tuple[str, ...] = ()
+        self._reglas_sesion = Reglas()
+        self._vigilante: Vigilante | None = None
+        self._mirado = timedelta(0)
         self._guardado: tuple[Estado, timedelta] | None = None
         self._ciclo: tuple[datetime, int] | None = None
 
@@ -110,7 +119,7 @@ class Control:
         self._detector = DetectorInactividad()
         self._observar(ahora)
         self.motor, self.asignatura, self.objetivo = motor, ficha.nombre, objetivo.strip()
-        self._webs_sesion = tuple(self.webs)
+        self._webs_sesion, self._reglas_sesion = tuple(self.webs), self.reglas
         self._guardado = (motor.estado, ahora.mono)
 
     def actualizar(self) -> list[Aviso]:
@@ -206,8 +215,7 @@ class Control:
         self._cambiar_webs({*self.webs} - {web})
 
     def _cambiar_webs(self, webs: set[str]) -> None:
-        if self.en_marcha:
-            raise AccionNoPermitida("Las webs solo se cambian con el temporizador parado")
+        self._exigir_parado()
         self._almacen.guardar_webs(sorted(webs))
 
     def bloqueo(self) -> Bloqueo:
@@ -224,15 +232,87 @@ class Control:
         if self.motor is not None and self.motor.bloquea:
             self._almacen.anotar_intento(self._sesion_id, self.ahora().utc, "web", web)
 
+    # Programas bloqueados
+
+    @property
+    def solo_permitidos(self) -> bool:
+        """Hay dos listas, la de bloqueados y la de permitidos, y solo se usa una."""
+        return self.preferencia("programas") == "permitir"
+
+    @solo_permitidos.setter
+    def solo_permitidos(self, valor: bool) -> None:
+        self._exigir_parado()
+        self.guardar_preferencia("programas", "permitir" if valor else "bloquear")
+
+    @property
+    def _lista(self) -> str:
+        return "permitir" if self.solo_permitidos else "bloquear"
+
+    @property
+    def programas(self) -> list[Programa]:
+        return self._almacen.programas(self._lista)
+
+    @property
+    def reglas(self) -> Reglas:
+        return Reglas(self.solo_permitidos, tuple(self.programas))
+
+    def poner_programa(self, programa: Programa) -> None:
+        """Lo añade a la lista o cambia si se fuerza su cierre."""
+        self._exigir_parado()
+        otros = [p for p in self.programas if p.exe != programa.exe]
+        self._almacen.guardar_programas(self._lista, [*otros, programa])
+
+    def quitar_programa(self, exe: str) -> None:
+        self._exigir_parado()
+        self._almacen.guardar_programas(self._lista, [p for p in self.programas if p.exe != exe])
+
+    def reglas_ahora(self) -> Reglas:
+        """Las de esta sesión mientras se estudia. En el descanso no se cierra nada."""
+        bloquea = self.motor is not None and self.motor.bloquea
+        return self._reglas_sesion if bloquea else Reglas()
+
+    def vigilar(
+        self, abiertos: Callable[[Collection[str]], Iterable[Programa]]
+    ) -> list[tuple[Orden, Programa]]:
+        """Qué programas hay que cerrar ya. Se puede llamar a menudo: mira una vez por segundo.
+
+        `abiertos` recibe los que se buscan aunque no tengan ninguna ventana a la vista.
+        """
+        reglas, mono = self.reglas_ahora(), self.ahora().mono
+        if not reglas.programas:
+            self._vigilante = None
+            return []
+        if self._vigilante is None:
+            self._vigilante = Vigilante(reglas)
+        elif mono - self._mirado < MIRAR_CADA:
+            return []
+        self._mirado = mono
+        ordenes = self._vigilante.revisar(mono, abiertos(reglas.forzados))
+        for orden, programa in ordenes:
+            if orden is Orden.INTENTO:
+                hora = self.ahora().utc
+                self._almacen.anotar_intento(self._sesion_id, hora, "programa", programa.nombre)
+        return [par for par in ordenes if par[0] is not Orden.INTENTO]
+
+    def por_cerrar(self) -> list[tuple[Programa, timedelta]]:
+        return self._vigilante.por_cerrar(self.ahora().mono) if self._vigilante else []
+
+    def no_se_deja(self, exe: str) -> bool:
+        """Windows no deja cerrarlo. Dice si hay que contarlo, que es solo la primera vez."""
+        return self._vigilante is not None and self._vigilante.no_se_deja(exe)
+
+    # Intentos
+
     def intentos_sesion(self) -> Counter[str]:
-        return Counter(self._almacen.intentos(self._sesion_id))
+        """Veces que se ha intentado abrir cada web o programa."""
+        return Counter(_legible(*par) for par in self._almacen.intentos(self._sesion_id))
 
     def intentos_semana(self, atras: int = 0) -> dict[date, Counter[str]]:
-        """Veces que se ha intentado abrir cada web, por día."""
+        """Lo mismo que `intentos_sesion`, por día."""
         desde, hasta = self._limites(atras)
         dias: dict[date, Counter[str]] = {}
-        for momento, web in self._almacen.intentos_entre(desde, hasta):
-            dias.setdefault(dia_de(momento), Counter())[web] += 1
+        for momento, tipo, destino in self._almacen.intentos_entre(desde, hasta):
+            dias.setdefault(dia_de(momento), Counter())[_legible(tipo, destino)] += 1
         return dias
 
     # Notas
@@ -256,6 +336,10 @@ class Control:
             self._guardado = (self.motor.estado, ahora.mono)
 
     # Interno
+
+    def _exigir_parado(self) -> None:
+        if self.en_marcha:
+            raise AccionNoPermitida("Las listas solo se cambian con el temporizador parado")
 
     def _observar(self, ahora: Instante) -> None:
         if (sin_entrada := self._sin_entrada()) is not None:
