@@ -61,7 +61,7 @@ En **Ajustes**, **Programas**, **Cambiar**, toca los que quieras de «Abiertos a
 - Antes de cerrar un programa sale un aviso de 10 segundos. Después se le pide que se cierre, igual que al pulsar la X: si pregunta si quieres guardar, espera a que contestes.
 - **Forzar** sirve para los que se esconden junto al reloj, como Discord. Si 10 segundos después siguen en marcha, los termina y se pierde lo que no hayas guardado.
 
-En el descanso puedes abrirlos. La lista tampoco se cambia con una sesión en marcha. Los programas que abras como administrador no se pueden cerrar desde aquí: la aplicación te lo dirá.
+En el descanso puedes abrirlos. La lista tampoco se cambia con una sesión en marcha. A los programas que abras como administrador no se les puede pedir que se cierren: si pasa, la aplicación te lo dirá.
 
 ### Otras cosas
 
