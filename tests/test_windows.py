@@ -3,15 +3,18 @@
 QT_QPA_PLATFORM=windows pytest tests/test_windows.py
 """
 
+import json
 import sys
 import time
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
 if sys.platform != "win32":
     pytest.skip("Solo en Windows", allow_module_level=True)
 
+import winreg
 from ctypes import wintypes
 
 from PySide6.QtGui import QGuiApplication
@@ -101,6 +104,17 @@ def test_arranque_con_windows(sistema):
     assert sistema.arranca_con_windows()
     sistema.poner_arranque(False)
     assert not sistema.arranca_con_windows()
+
+
+def test_conectar_edge(sistema, tmp_path, monkeypatch):
+    clave = r"Software\Microsoft\Edge\NativeMessagingHosts\prueba.concentracion"
+    monkeypatch.setattr(windows, "CLAVE_PUENTE", clave)
+    monkeypatch.setattr(windows, "carpeta_datos", lambda: tmp_path)
+    assert not sistema.hay_edge  # fuera del ejecutable no hay programa que lanzar
+    assert sistema.conectar_edge() == tmp_path / "extension"
+    ruta = Path(winreg.QueryValue(winreg.HKEY_CURRENT_USER, clave))
+    winreg.DeleteKey(winreg.HKEY_CURRENT_USER, clave)
+    assert json.loads(ruta.read_text(encoding="utf-8"))["path"] == sys.executable
 
 
 user32.LoadKeyboardLayoutW.restype = wintypes.HKL

@@ -1,8 +1,10 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from concentracion.control import Control
 from concentracion.datos.almacen import Almacen
 from concentracion.dominio.reloj import RelojSimulado
+from concentracion.edge.servidor import ServidorEdge
 from concentracion.sistema.base import Sistema
 from concentracion.ui.estilo import cargar_fuentes
 from concentracion.ui.ventana import Ventana
@@ -13,6 +15,7 @@ class SistemaFalso(Sistema):
 
     hay_atajos = True
     hay_arranque = True
+    hay_edge = True
 
     def __init__(self):
         super().__init__()
@@ -22,6 +25,7 @@ class SistemaFalso(Sistema):
         self.ocupadas = set()  # combinaciones de otros programas
         self.arranque = False
         self.activada = None
+        self.edge_preparado = 0
 
     def sin_entrada(self):
         return self.quieto
@@ -48,6 +52,24 @@ class SistemaFalso(Sistema):
     def poner_arranque(self, activo):
         self.arranque = activo
 
+    def conectar_edge(self):
+        self.edge_preparado += 1
+        return Path("C:/extension")
+
+
+class EdgeFalso(ServidorEdge):
+    """Un Edge que se conecta cuando lo dice la prueba. En `bloqueo` queda lo último pedido."""
+
+    conectado = False
+    inprivate = False
+
+    def poner(self, bloqueo):
+        self.bloqueo = bloqueo
+
+    def conectar(self, conectado=True, inprivate=True):
+        self.conectado, self.inprivate = conectado, inprivate
+        self.cambiado.emit()
+
 
 class Banco:
     """Ventana real con reloj simulado: `pasar` hace lo que haría el temporizador."""
@@ -58,7 +80,9 @@ class Banco:
         self.reloj = RelojSimulado(datetime(2027, 1, 13, 12, 0, tzinfo=UTC))
         self.almacen = Almacen(ruta)
         self.control = Control(self.almacen, self.reloj, lambda: self.sistema.quieto)
-        self.ventana = Ventana(self.control, self.almacen.cerrar_interrumpidas(), self.sistema)
+        self.edge = EdgeFalso(self.reloj.ahora)
+        interrumpidas = self.almacen.cerrar_interrumpidas()
+        self.ventana = Ventana(self.control, interrumpidas, self.sistema, self.edge)
         qtbot.addWidget(self.ventana, before_close_func=lambda _: self.soltar())
         self.ventana.show()
 

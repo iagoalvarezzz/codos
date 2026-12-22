@@ -23,6 +23,10 @@ jobs:
           QT_QPA_PLATFORM: windows
       - run: pyinstaller --noconfirm --windowed --name Concentracion --icon empaquetado/icono.ico --collect-data concentracion empaquetado/arranque.py
       - run: ./empaquetado/comprobar.ps1
+      # Otra vez con Edge, ahora con el ejecutable haciendo de puente.
+      - run: pytest -v tests/test_edge.py
+        env:
+          CONCENTRACION_EXE: ${{ github.workspace }}\dist\Concentracion\Concentracion.exe
       - uses: actions/upload-artifact@v7
         with:
           name: Concentracion-windows
