@@ -117,7 +117,7 @@ class Inicio(QWidget):
         self.boton_diario.setText(f"Diario · hoy {largo(hoy)}" if hoy else "Diario")
 
     def pintar_webs(self) -> None:
-        self.webs.setText(estado_webs(len(self._control.webs), self._edge))
+        self.webs.setText(estado_webs(len(self._control.webs), self._edge, en_marcha=False))
         self.webs.setVisible(bool(self.webs.text()))
 
     # Tiempo

@@ -1,6 +1,6 @@
 """Webs que se bloquean mientras estudias y conexión con Edge."""
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
 
@@ -27,13 +27,16 @@ def cuantas(webs: int) -> str:
     return "Ninguna" if not webs else "1 web" if webs == 1 else f"{webs} webs"
 
 
-def estado_webs(webs: int, edge: ServidorEdge) -> str:
-    """Lo que se bloquea de verdad ahora mismo, para no dar por hecho que funciona."""
+def estado_webs(webs: int, edge: ServidorEdge, en_marcha: bool = True) -> str:
+    """Lo que se bloquea de verdad, para no dar por hecho que funciona."""
     if not webs:
         return ""
     if not edge.conectado:
         return "Edge sin conectar: no se bloquea ninguna web"
-    bloqueadas = "1 web bloqueada" if webs == 1 else f"{webs} webs bloqueadas"
+    if en_marcha:
+        bloqueadas = "1 web bloqueada" if webs == 1 else f"{webs} webs bloqueadas"
+    else:
+        bloqueadas = f"Al empezar se {'bloquea' if webs == 1 else 'bloquean'} {cuantas(webs)}"
     return bloqueadas if edge.inprivate else f"{bloqueadas}, salvo en InPrivate"
 
 
@@ -96,7 +99,8 @@ class Webs(QWidget):
         lamina, marco = pagina()
         marco.addLayout(cabecera("Webs", self.volver.emit))
         marco.addSpacing(12)
-        marco.addWidget(desplazable(contenido), 1)
+        self._zona = desplazable(contenido)
+        marco.addWidget(self._zona, 1)
         exterior = QVBoxLayout(self)
         exterior.setContentsMargins(0, 0, 0, 0)
         exterior.addWidget(lamina)
@@ -161,6 +165,9 @@ class Webs(QWidget):
         self.carpeta = str(self._sistema.conectar_edge())
         self._guia = True
         self.pintar_conexion()
+        # Con una lista larga, los pasos quedan por debajo de lo que se ve.
+        barra = self._zona.verticalScrollBar()
+        QTimer.singleShot(0, self, lambda: barra.setValue(barra.maximum()))
 
     def _crear_pasos(self) -> None:
         self.carpeta = ""

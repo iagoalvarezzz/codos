@@ -2,7 +2,9 @@
 
 import json
 import sqlite3
+import tomllib
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
@@ -165,13 +167,21 @@ def test_elegir_webs(banco, qtbot):
     assert banco.ventana.ajustes.valores["webs"].text() == "1 web"
 
 
-def test_conectar_con_edge(banco):
+def test_conectar_con_edge(banco, qtbot):
+    for web in ("a.com", "b.com", "c.com", "d.com", "e.com", "f.com", "g.com", "h.com") * 2:
+        banco.control.poner_web("larguisima-para-llenar-la-pantalla-" + web)
     webs = abrir_webs(banco)
+    assert webs.pasos.visibleRegion().isEmpty()
     assert webs.conexion.text() == "Sin conectar"
     assert not webs.pasos.isVisible()
     webs.conectar.click()
     assert banco.sistema.edge_preparado == 1
     assert webs.pasos.isVisible()
+    # Los pasos se ven enteros sin tener que buscarlos.
+    qtbot.waitUntil(
+        lambda: webs.pasos.visibleRegion().boundingRect().height() == webs.pasos.height(),
+        timeout=1000,
+    )
     webs._copiar(webs.carpeta)
     assert QGuiApplication.clipboard().text().replace("\\", "/") == "C:/extension"
     banco.edge.conectar(inprivate=False)
@@ -189,7 +199,7 @@ def test_dice_si_se_esta_bloqueando_de_verdad(banco):
     banco.ventana.volver()
     assert inicio.webs.text() == "Edge sin conectar: no se bloquea ninguna web"
     banco.edge.conectar()
-    assert inicio.webs.text() == "1 web bloqueada"
+    assert inicio.webs.text() == "Al empezar se bloquea 1 web"
     banco.empezar()
     assert marcha.webs.text() == "1 web bloqueada"
     banco.edge.conectar(inprivate=False)
@@ -262,7 +272,9 @@ def test_archivos_para_edge(tmp_path):
     extension = copiar_extension(tmp_path)
     copiar_extension(tmp_path)  # se repite en cada arranque
     manifiesto = json.loads((extension / "manifest.json").read_text(encoding="utf-8"))
-    assert manifiesto["version"] == version()
+    # Con la misma versión en los dos sitios, la aplicación sabe cuándo hay que recargarla.
+    proyecto = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    assert manifiesto["version"] == version() == tomllib.loads(proyecto)["project"]["version"]
     # El identificador que Edge calcula con la clave es el que se deja entrar en el puente.
     resumen = hashlib.sha256(base64.b64decode(manifiesto["key"])).hexdigest()[:32]
     assert "".join(chr(ord("a") + int(c, 16)) for c in resumen) == EXTENSION

@@ -92,6 +92,7 @@ def pagina(navegador):
 def test_bloquea_la_web_entera_y_deja_las_demas(app, navegador, pagina):
     assert app.edge.inprivate
     app.bloquear()
+    navegador.webs.visitas.clear()
     for direccion in ("video.test", "www.video.test"):
         navegador.ir(pagina, navegador.url(direccion, "/a?b=1"))
         app.esperar(lambda: navegador.esta_en(pagina, BLOQUEADA))
@@ -101,7 +102,11 @@ def test_bloquea_la_web_entera_y_deja_las_demas(app, navegador, pagina):
         assert not pagina.is_visible("#abrir")
     pagina.goto(navegador.url("novideo.test"))
     assert pagina.title() == "web abierta"
-    app.esperar(lambda: app.intentos == ["video.test", "video.test"])
+    app.esperar(lambda: len(app.intentos) >= 2)
+    app.qtbot.wait(200)  # por si alguno se contara dos veces
+    assert app.intentos == ["video.test", "video.test"]
+    # Ni siquiera se llega a pedir la página.
+    assert set(navegador.webs.visitas) == {"novideo.test"}
 
 
 def test_la_pestana_abierta_antes_deja_de_poder_usarse(app, navegador, pagina):
@@ -159,7 +164,9 @@ def test_bloquea_en_inprivate(app, navegador):
     nueva = navegador.en_extension(abrir, navegador.url("video.test"))
     app.esperar(lambda: navegador.en_extension(leer, nueva)[0] == "complete")
     assert navegador.en_extension(leer, nueva)[1] != "web abierta"
-    app.esperar(lambda: app.intentos == ["video.test"])
+    app.esperar(lambda: len(app.intentos) >= 1)
+    app.qtbot.wait(200)
+    assert app.intentos == ["video.test"]
     for pestana in (libre, nueva):
         navegador.en_extension("(id) => chrome.tabs.remove(id)", pestana)
 
@@ -186,6 +193,33 @@ def test_al_reabrir_la_aplicacion_se_conecta_sola(app, navegador, pagina):
     app.bloquear()
     navegador.ir(pagina, navegador.url("video.test"))
     app.esperar(lambda: navegador.esta_en(pagina, BLOQUEADA))
+
+
+def test_una_visita_cuenta_una_vez(app, navegador):
+    """El navegador puede avisar al empezar a navegar, al mostrar la página o en los dos casos."""
+    app.bloquear()
+    avisar = "([aviso, datos]) => chrome.webNavigation[aviso].dispatch(datos)"
+    una, otra = (
+        {"tabId": pestana, "frameId": 0, "url": navegador.url("video.test")}
+        for pestana in (900001, 900002)
+    )
+    for aviso, datos in (("onBeforeNavigate", una), ("onCommitted", una), ("onCommitted", otra)):
+        navegador.en_extension(avisar, [aviso, datos])
+    app.esperar(lambda: len(app.intentos) >= 2)
+    app.qtbot.wait(200)
+    assert app.intentos == ["video.test", "video.test"]
+
+
+def test_si_el_puente_se_cierra_lo_vuelve_a_lanzar(app, navegador):
+    app.bloquear()
+    navegador.en_extension("() => { puerto.disconnect(); puerto = null; }")
+    app.esperar(lambda: not app.edge.conectado)
+    leer = "async () => (await chrome.alarms.get('conectar')).periodInMinutes"
+    assert navegador.en_extension(leer) == 0.5
+    # Se adelanta el siguiente intento para no esperar medio minuto.
+    adelantar = "() => chrome.alarms.create('conectar', { when: 0, periodInMinutes: 0.5 })"
+    navegador.en_extension(adelantar)
+    app.esperar(lambda: app.edge.conectado)
 
 
 def test_ningun_bloqueo_dura_mas_de_diez_minutos_sin_renovarse(app, navegador):

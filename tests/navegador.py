@@ -33,6 +33,7 @@ self.addEventListener("fetch", (e) => {
 
 class _Webs(BaseHTTPRequestHandler):
     def do_GET(self):
+        self.server.visitas.append(self.headers["Host"].partition(":")[0])
         tipo, cuerpo = "text/html", f"<title>web abierta</title>{self.path}"
         if self.path == "/sw.js":
             tipo, cuerpo = "text/javascript", SIN_CONEXION
@@ -50,6 +51,7 @@ class _Webs(BaseHTTPRequestHandler):
 class Navegador:
     def __init__(self, playwright: Playwright, carpeta: Path, canal: str) -> None:
         self.webs = ThreadingHTTPServer(("127.0.0.1", 0), _Webs)
+        self.webs.visitas = []
         threading.Thread(target=self.webs.serve_forever, daemon=True).start()
         self.perfil = carpeta / "perfil"
         self._registrar(carpeta, canal)
