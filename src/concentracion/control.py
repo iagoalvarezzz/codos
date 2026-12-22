@@ -1,0 +1,113 @@
+"""Une el motor con el almacén. No sabe nada de la interfaz."""
+
+from contextlib import suppress
+from datetime import date, timedelta
+
+from .ajustes import guardar_config, leer_config
+from .datos.almacen import Almacen, Resultado
+from .dominio.informes import dia_de, inicio_del_dia, totales
+from .dominio.motor import AccionNoPermitida, Aviso, Estado, Motor
+from .dominio.plan import Config
+from .dominio.reloj import Instante, Reloj
+from .dominio.tramos import Tramo, descartar_final, total_estudio
+
+GUARDAR_CADA = timedelta(seconds=15)
+
+
+class Control:
+    def __init__(self, almacen: Almacen, reloj: Reloj) -> None:
+        self._almacen = almacen
+        self._reloj = reloj
+        self.config = leer_config(almacen)
+        self.motor: Motor | None = None
+        self.asignatura = ""
+        self.objetivo = ""
+        self._sesion_id = 0
+        self._guardado: tuple[Estado, timedelta] | None = None
+        self._ciclo: tuple[date, int] | None = None
+
+    @property
+    def en_marcha(self) -> bool:
+        return self.motor is not None
+
+    def ahora(self) -> Instante:
+        return self._reloj.ahora()
+
+    def cambiar_config(self, config: Config) -> None:
+        if self.en_marcha:
+            raise AccionNoPermitida("La configuración solo se cambia con el temporizador parado")
+        guardar_config(self._almacen, config)
+        self.config = config
+
+    def asignaturas(self) -> list[str]:
+        return [a.nombre for a in self._almacen.asignaturas()]
+
+    def ciclo_inicial(self) -> int:
+        """Bloques que ya cuentan para el descanso largo, si son de hoy."""
+        if self._ciclo and self._ciclo[0] == dia_de(self.ahora().utc):
+            return self._ciclo[1]
+        return 0
+
+    def iniciar(self, asignatura: str, objetivo: str, previsto: timedelta | None) -> None:
+        if self.en_marcha:
+            raise AccionNoPermitida("Ya hay una sesión en marcha")
+        ficha = self._almacen.asignatura(asignatura)
+        motor = Motor(self.config, previsto, self.ciclo_inicial())
+        ahora = self.ahora()
+        self._sesion_id = self._almacen.abrir_sesion(ficha.id, objetivo, previsto, ahora.utc)
+        motor.empezar(ahora)
+        self.motor, self.asignatura, self.objetivo = motor, ficha.nombre, objetivo.strip()
+        self._guardado = (motor.estado, ahora.mono)
+
+    def actualizar(self) -> list[Aviso]:
+        ahora = self.ahora()
+        avisos = self.motor.actualizar(ahora)
+        self._guardar_si_toca(ahora)
+        return avisos
+
+    def accion(self, nombre: str) -> list[Aviso]:
+        """Ejecuta «empezar», «descansar», «terminar_descanso», «pausar» o «reanudar».
+
+        Si el estado cambió justo antes del clic, la acción se ignora.
+        """
+        ahora = self.ahora()
+        avisos = self.motor.actualizar(ahora)
+        with suppress(AccionNoPermitida):
+            avisos += getattr(self.motor, nombre)(ahora)
+        self._guardar_si_toca(ahora)
+        return avisos
+
+    def terminar(self) -> timedelta:
+        """Para el tiempo y devuelve el estudio total, aún sin recortar."""
+        ahora = self.ahora()
+        if self.motor.estado is not Estado.CERRADA:
+            self.motor.salir(ahora)
+            self._almacen.guardar_tramos(self._sesion_id, self.motor.tramos)
+        return total_estudio(self.motor.tramos)
+
+    def archivar(self, recorte: timedelta, resultado: Resultado | None) -> None:
+        """Guarda la sesión ya terminada y deja el temporizador parado."""
+        self.terminar()
+        tramos = descartar_final(self.motor.tramos, recorte)
+        fin = self.ahora().utc
+        self._almacen.cerrar_sesion(self._sesion_id, tramos, fin, resultado)
+        self._ciclo = (dia_de(fin), self.motor.ciclo)
+        self.motor = None
+
+    def semana(self) -> tuple[list[date], dict[date, dict[str, timedelta]]]:
+        """Los siete días de esta semana, de lunes a domingo, y su estudio."""
+        hoy = dia_de(self.ahora().utc)
+        lunes = hoy - timedelta(days=hoy.weekday())
+        dias = [lunes + timedelta(days=i) for i in range(7)]
+        desde, hasta = inicio_del_dia(lunes), inicio_del_dia(lunes + timedelta(days=7))
+        tramos: list[tuple[str, Tramo]] = self._almacen.tramos_entre(desde, hasta)
+        return dias, totales(tramos)
+
+    def hoy(self) -> date:
+        return dia_de(self.ahora().utc)
+
+    def _guardar_si_toca(self, ahora: Instante) -> None:
+        estado, cuando = self._guardado
+        if self.motor.estado is not estado or ahora.mono - cuando >= GUARDAR_CADA:
+            self._almacen.guardar_tramos(self._sesion_id, self.motor.tramos_hasta(ahora))
+            self._guardado = (self.motor.estado, ahora.mono)

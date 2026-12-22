@@ -93,6 +93,10 @@ class Motor:
             return None
         return max(self.objetivo - self.estudiado(ahora), CERO)
 
+    def trabajado(self, ahora: Instante) -> timedelta:
+        """Estudio desde el último descanso."""
+        return self._trabajado + self._estudio_abierto(ahora)
+
     def contador(self, ahora: Instante) -> timedelta:
         """Lo que falta de bloque o descanso, o lo que va de extra o de pausa."""
         estado = self.estado
@@ -112,7 +116,7 @@ class Motor:
         if restante is None or self.estado is Estado.CERRADA:
             return []
         estado = self._antes_de_pausa if self.estado is Estado.PAUSA else self.estado
-        trabajado = self._trabajado + self._estudio_abierto(ahora)
+        trabajado = self.trabajado(ahora)
         ciclo = self.ciclo
         pasos: list[Paso] = []
 

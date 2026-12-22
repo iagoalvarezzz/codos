@@ -7,16 +7,22 @@ name = "concentracion"
 version = "0.1.0"
 description = "Temporizador de concentración para Windows, local y sin cuentas"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = ["PySide6-Essentials>=6.9"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.8", "tzdata"]
+dev = ["pytest>=9", "pytest-qt>=4.4", "hypothesis>=6", "ruff>=0.8", "tzdata", "pyinstaller>=6.22"]
+
+[project.gui-scripts]
+concentracion = "concentracion.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Un diálogo modal olvidado bloquearía las pruebas para siempre.
+faulthandler_timeout = 30
+faulthandler_exit_on_timeout = true
 
 [tool.ruff]
 line-length = 100

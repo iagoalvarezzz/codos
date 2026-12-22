@@ -1,6 +1,6 @@
 # Plan de la fase 1: temporizador y registro
 
-22 dic 2026 · Decisiones cerradas. Paso 1 construido y probado.
+22 dic 2026 · Decisiones cerradas. Pasos 1 a 3 construidos y probados.
 
 Parte de `SPEC.md`. Donde difieran, manda este plan.
 
@@ -48,6 +48,8 @@ temporizador-concentracion/
 ├── docs/
 ├── src/concentracion/
 │   ├── __main__.py         arranque e instancia única
+│   ├── control.py          une motor y datos
+│   ├── ajustes.py          duraciones configurables
 │   ├── dominio/            Python puro: ni Qt, ni Windows, ni SQLite
 │   │   ├── reloj.py        reloj real y reloj simulado
 │   │   ├── motor.py        estados y transiciones
@@ -58,6 +60,7 @@ temporizador-concentracion/
 │   ├── datos/              SQLite y migraciones numeradas
 │   ├── sistema/            suspensión, atajos y arranque con Windows
 │   └── ui/                 ventana, bandeja, mini contador, nota rápida
+├── empaquetado/            ejecutable de Windows
 └── tests/
 ```
 
@@ -104,9 +107,9 @@ Cada paso termina con las pruebas en verde y su salida a la vista.
 
 1. **Reloj, motor y reparto de horas. Hecho.** 52 pruebas en verde, entre ellas 400 secuencias aleatorias de acciones en las que el total se compara con una cuenta independiente. Pasan en Linux y en Windows.
 2. **Datos. Hecho.** Pruebas: medianoche, cambio de hora del 28 de marzo de 2027, cierre brusco a mitad de bloque, recorte que abarca varios tramos.
-3. **Ventana usable.** Asignatura, objetivo, horas previstas con hora de fin, botones, sonido, cierre con recorte y totales de hoy y de la semana. Desde aquí ya puedes estudiar con ella.
+3. **Ventana usable. Hecho.** Asignatura, objetivo, horas previstas con hora de fin, botones, sonido, cierre con recorte y totales de hoy y de la semana. Desde aquí ya puedes estudiar con ella.
 4. **Integración con Windows.** Bandeja, mini contador, atajos, nota rápida, suspensión y registro de ausencias.
-5. **Ejecutable.** Carpeta de PyInstaller y arranque con Windows opcional.
+5. **Ejecutable.** GitHub Actions ya genera la carpeta de PyInstaller en cada subida y comprueba que arranca. Falta el arranque con Windows opcional.
 
 Atajos iniciales, todos configurables: Ctrl+Alt+P (pausar), Ctrl+Alt+D (descansar) y Ctrl+Alt+N (nota). En el teclado español Ctrl+Alt equivale a AltGr, por eso se evitan combinaciones como Ctrl+Alt+E, que escribe «€». Si otro programa ya usa un atajo, el registro suele fallar [6]; la app lo avisará.
 
