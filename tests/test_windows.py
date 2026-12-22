@@ -1,4 +1,7 @@
-"""Llamadas reales a Windows. Solo se ejecutan allí."""
+"""Llamadas reales a Windows. Solo se ejecutan allí y con ventanas de verdad:
+
+QT_QPA_PLATFORM=windows pytest tests/test_windows.py
+"""
 
 import sys
 import time
@@ -9,7 +12,9 @@ import pytest
 if sys.platform != "win32":
     pytest.skip("Solo en Windows", allow_module_level=True)
 
-import ctypes
+from ctypes import wintypes
+
+from PySide6.QtGui import QGuiApplication
 
 from concentracion.sistema import avisar_a_la_abierta, windows
 from concentracion.sistema.windows import SistemaWindows, kernel32, separar, user32
@@ -19,6 +24,8 @@ TECLA_ARRIBA = 0x0002
 
 @pytest.fixture
 def sistema(qtbot):
+    if QGuiApplication.platformName() != "windows":
+        pytest.skip("El modo sin pantalla de Qt no crea ventanas de Windows")
     sistema = SistemaWindows()
     yield sistema
     sistema.poner_atajos({})
@@ -96,14 +103,32 @@ def test_arranque_con_windows(sistema):
     assert not sistema.arranca_con_windows()
 
 
-def test_caracteres_de_altgr_en_teclado_espanol(sistema):
-    # Se carga la distribución española; si la máquina no la tiene, no hay nada que probar.
+user32.LoadKeyboardLayoutW.restype = wintypes.HKL
+user32.ActivateKeyboardLayout.argtypes = (wintypes.HKL, wintypes.UINT)
+
+
+@pytest.fixture
+def teclado():
+    """Pone una distribución de teclado y deja la de antes al acabar."""
     anterior = user32.GetKeyboardLayout(0)
-    if not user32.LoadKeyboardLayoutW("0000040A", 1):
-        pytest.skip("Sin teclado español")
-    try:
-        assert sistema.escribe_un_caracter("Ctrl+Alt+E")
-        assert not sistema.escribe_un_caracter("Ctrl+Alt+P")
-        assert not sistema.escribe_un_caracter("Ctrl+Mayús+E")
-    finally:
-        user32.ActivateKeyboardLayout(ctypes.c_void_p(anterior), 0)
+
+    def poner(nombre):
+        user32.ActivateKeyboardLayout(user32.LoadKeyboardLayoutW(nombre, 0), 0)
+        assert (user32.GetKeyboardLayout(0) or 0) & 0xFFFF == int(nombre, 16)
+
+    yield poner
+    user32.ActivateKeyboardLayout(anterior, 0)
+
+
+def test_combinaciones_que_escriben_con_teclado_espanol(sistema, teclado):
+    teclado("0000040A")
+    teclas = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    escriben = [t for t in teclas if sistema.escribe_un_caracter(f"Ctrl+Alt+{t}")]
+    assert escriben == list("E123456")  # € | @ # ~ € ¬
+    assert not sistema.escribe_un_caracter("Ctrl+Mayús+E")
+    assert not sistema.escribe_un_caracter("Alt+E")
+
+
+def test_combinaciones_con_teclado_de_estados_unidos(sistema, teclado):
+    teclado("00000409")
+    assert not sistema.escribe_un_caracter("Ctrl+Alt+E")

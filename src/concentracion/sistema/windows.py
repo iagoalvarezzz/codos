@@ -24,6 +24,8 @@ ES_SYSTEM_REQUIRED = 0x00000001
 
 MODIFICADORES = {"Alt": 0x0001, "Ctrl": 0x0002, "Mayús": 0x0004}
 MOD_NOREPEAT = 0x4000
+TECLAS = {"Alt": 0x12, "Ctrl": 0x11, "Mayús": 0x10}
+SIN_CAMBIAR_TECLADO = 0x4
 ASFW_ANY = 0xFFFFFFFF
 
 TITULO = "Concentracion.Receptor"
@@ -54,7 +56,18 @@ _declarar(
     wintypes.UINT,
 )
 _declarar(user32.UnregisterHotKey, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
-_declarar(user32.VkKeyScanW, ctypes.c_short, wintypes.WCHAR)
+_declarar(user32.GetKeyboardLayout, wintypes.HKL, wintypes.DWORD)
+_declarar(
+    user32.ToUnicodeEx,
+    ctypes.c_int,
+    wintypes.UINT,
+    wintypes.UINT,
+    ctypes.POINTER(ctypes.c_ubyte),
+    wintypes.LPWSTR,
+    ctypes.c_int,
+    wintypes.UINT,
+    wintypes.HKL,
+)
 _declarar(user32.GetForegroundWindow, wintypes.HWND)
 _declarar(user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
 _declarar(user32.FindWindowW, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR)
@@ -145,15 +158,21 @@ class SistemaWindows(Sistema):
         return fallidos
 
     def escribe_un_caracter(self, combinacion: str) -> bool:
-        modificadores, tecla = separar(combinacion)
-        if modificadores != MODIFICADORES["Ctrl"] | MODIFICADORES["Alt"]:
+        modificadores = combinacion.split("+")[:-1]
+        if not {"Ctrl", "Alt"} <= set(modificadores):  # juntas equivalen a AltGr
             return False
-        for caracter in "€@#|~¬\\[]{}":
-            codigo = user32.VkKeyScanW(caracter)
-            # Byte alto 6: la tecla se pulsa con Ctrl y Alt, que es AltGr.
-            if codigo & 0xFF == tecla and (codigo >> 8) & 0xFF == 6:
-                return True
-        return False
+        # Se pregunta al teclado actual qué escribiría, sin pulsar nada.
+        pulsadas = (ctypes.c_ubyte * 256)()
+        for modificador in modificadores:
+            pulsadas[TECLAS[modificador]] = 0x80
+        _, tecla = separar(combinacion)
+        salida = ctypes.create_unicode_buffer(8)
+        teclado = user32.GetKeyboardLayout(0)
+        escritos = user32.ToUnicodeEx(
+            tecla, 0, pulsadas, salida, len(salida), SIN_CAMBIAR_TECLADO, teclado
+        )
+        # Negativo: una tecla muerta, como un acento, que también escribe.
+        return escritos < 0 or (escritos > 0 and salida[0].isprintable())
 
     # Ventanas
 
