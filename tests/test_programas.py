@@ -303,6 +303,23 @@ def test_abierto_como_administrador(con_discord, monkeypatch):
     assert globos == [("No puedo cerrar Discord", "Está abierto como administrador. Ciérralo tú.")]
 
 
+@pytest.mark.parametrize(
+    "al_cerrar, avisos, queda", [("no se deja", 0, False), ("ni a la fuerza", 1, True)]
+)
+def test_como_administrador_y_a_la_fuerza(banco, monkeypatch, al_cerrar, avisos, queda):
+    """Pedir el cierre falla, pero forzarlo puede ir bien: hasta entonces no se dice nada."""
+    globos = []
+    monkeypatch.setattr(banco.ventana, "_globo", lambda *textos: globos.append(textos))
+    banco.control.poner_programa(Programa("discord.exe", "Discord", forzar=True))
+    banco.sistema.abrir_programa("Discord", al_cerrar)
+    banco.empezar()
+    banco.segundos(15)
+    assert globos == [] and "Discord" in banco.sistema.programas
+    banco.segundos(185)
+    assert len(globos) == avisos
+    assert ("Discord" in banco.sistema.programas) == queda
+
+
 def test_sin_programas_ni_se_mira(banco, monkeypatch):
     monkeypatch.setattr(banco.sistema, "programas_abiertos", lambda _: pytest.fail("Ha mirado"))
     banco.empezar()

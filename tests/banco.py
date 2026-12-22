@@ -29,7 +29,7 @@ class SistemaFalso(Sistema):
         self.activada = None
         self.edge_preparado = 0
         # Programas abiertos y qué hacen al pedirles el cierre: "cierra", "pregunta",
-        # "se esconde" o "no se deja". Los escondidos siguen en marcha sin ventana.
+        # "se esconde", "no se deja" o "ni a la fuerza". Los escondidos siguen sin ventana.
         self.programas = {}
         self.escondidos = {}
         self.instalados = []  # navegadores
@@ -52,7 +52,7 @@ class SistemaFalso(Sistema):
         self.pedidos.append(exe)
         for nombre, al_cerrar in list(self.programas.items()):
             if f"{nombre.lower()}.exe" == exe:
-                if al_cerrar == "no se deja":
+                if al_cerrar in ("no se deja", "ni a la fuerza"):
                     return False
                 if al_cerrar != "pregunta":
                     del self.programas[nombre]
@@ -62,6 +62,8 @@ class SistemaFalso(Sistema):
 
     def forzar_cierre(self, exe):
         self.forzados.append(exe)
+        if "ni a la fuerza" in self.programas.values():
+            return False
         for abiertos in (self.programas, self.escondidos):
             for nombre in [n for n in abiertos if f"{n.lower()}.exe" == exe]:
                 del abiertos[nombre]

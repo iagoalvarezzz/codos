@@ -264,7 +264,13 @@ class Ventana(QMainWindow):
             Orden.FORZAR: self.sistema.forzar_cierre,
         }
         for orden, programa in self.control.vigilar(self.sistema.programas_abiertos):
-            if not cerrar[orden](programa.exe) and self.control.no_se_deja(programa.exe):
+            if cerrar[orden](programa.exe):
+                continue
+            # Aunque no se le pueda pedir, forzarlo puede ir bien: antes de decir nada, se prueba.
+            falta_forzar = (
+                orden is Orden.PEDIR and programa.exe in self.control.reglas_ahora().forzados
+            )
+            if not falta_forzar and self.control.no_se_deja(programa.exe):
                 self._globo(
                     f"No puedo cerrar {programa.nombre}",
                     "Está abierto como administrador. Ciérralo tú.",
