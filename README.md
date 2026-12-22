@@ -10,7 +10,7 @@ Aplicación de Windows para estudiar en bloques. Tú decides cuándo empieza el 
 
 Las capturas llevan datos de ejemplo.
 
-Estado: fases 1 y 2 construidas. Reparte bloques y descansos, deja retrasar el descanso, bloquea en Edge las webs que elijas y guarda lo estudiado por asignatura. Aún no bloquea programas.
+Estado: fases 1 a 3 construidas. Reparte bloques y descansos, deja retrasar el descanso, bloquea en Edge las webs que elijas, cierra los programas que te distraen y guarda lo estudiado por asignatura.
 
 ## Cómo se usa
 
@@ -48,6 +48,23 @@ La extensión no lee las páginas que visitas. Solo funciona en Edge y en los pe
 
 Si la aplicación se cierra de golpe, el bloqueo se levanta solo en 10 minutos como máximo.
 
+### Bloquear programas
+
+En **Ajustes**, **Programas**, **Cambiar**, toca los que quieras de «Abiertos ahora». Si falta alguno, ábrelo y aparecerá.
+
+<p>
+  <img src="docs/programas.png" width="260" alt="Lista de programas bloqueados, con el botón Forzar, y programas abiertos">
+  <img src="docs/aviso.png" width="400" alt="Aviso: se cierra en 8, Discord, guarda lo que tengas abierto">
+</p>
+
+- **Bloquear** cierra los de la lista mientras estudias. **Permitir solo** cierra todo menos los de la lista, para temporadas de exámenes. Lo que es de Windows no se toca.
+- Antes de cerrar un programa sale un aviso de 10 segundos. Después se le pide que se cierre, igual que al pulsar la X: si pregunta si quieres guardar, espera a que contestes.
+- **Forzar** sirve para los que se esconden junto al reloj, como Discord. Si 10 segundos después siguen en marcha, los termina y se pierde lo que no hayas guardado.
+
+En el descanso puedes abrirlos. La lista tampoco se cambia con una sesión en marcha. Los programas que abras como administrador no se pueden cerrar desde aquí: la aplicación te lo dirá.
+
+### Otras cosas
+
 Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. Lo que ya has estudiado sigue en el diario.
 
 ## Probarla
@@ -70,11 +87,11 @@ python -m concentracion
 
 `tests/test_edge.py` abre un navegador real: Edge en Windows, o Chromium en `/opt/pw-browsers/chromium` en Linux. Si no lo encuentra, se omite.
 
-Las pruebas de `tests/test_windows.py` llaman a Windows de verdad: solo se ejecutan allí y con la variable `QT_QPA_PLATFORM` puesta a `windows`.
+Las pruebas de `tests/test_windows.py` y `tests/test_programas_windows.py` llaman a Windows de verdad: solo se ejecutan allí y con la variable `QT_QPA_PLATFORM` puesta a `windows`.
 
 El icono se dibuja con `python empaquetado/hacer_icono.py`.
 
-La especificación está en `SPEC.md` y las decisiones de cada fase, en `PLAN_FASE1.md` y `PLAN_FASE2.md`.
+La especificación está en `SPEC.md` y las decisiones de cada fase, en `PLAN_FASE1.md`, `PLAN_FASE2.md` y `PLAN_FASE3.md`.
 
 ## Diseño y licencias de terceros
 
