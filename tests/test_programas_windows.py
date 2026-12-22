@@ -188,9 +188,10 @@ def test_cierra_chrome(tmp_path):
     orden = [ruta, f"--user-data-dir={tmp_path}", "--no-first-run", "--no-default-browser-check"]
     chrome = subprocess.Popen([*orden, "about:blank"])
     try:
-        esperar(lambda: Programa("chrome.exe", "Google Chrome") in programas.abiertos())
+        # La primera vez que se abre en una máquina recién creada puede tardar mucho.
+        esperar(lambda: Programa("chrome.exe", "Google Chrome") in programas.abiertos(), 60)
         assert programas.pedir_cierre("chrome.exe")
-        assert chrome.wait(6) == 0
+        assert chrome.wait(20) == 0
         assert "chrome.exe" not in {p.exe for p in programas.abiertos()}
     finally:
         chrome.kill()
