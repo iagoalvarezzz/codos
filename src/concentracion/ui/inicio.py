@@ -21,6 +21,7 @@ from .piezas import (
     pagina,
     parrafo,
 )
+from .programas import estado_programas
 from .textos import hora, largo, leer_minutos
 from .webs import estado_webs
 
@@ -57,6 +58,7 @@ class Inicio(QWidget):
         self.previsto = frase()
         self.descansos = parrafo()
         self.webs = parrafo()
+        self.programas = parrafo()
         self.fichas = Flujo()
         self.nueva = QLineEdit(placeholderText="Escribe una asignatura")
         self.nueva.setFont(texto())
@@ -83,6 +85,7 @@ class Inicio(QWidget):
         arriba.addSpacing(4)
         arriba.addWidget(self.descansos)
         arriba.addWidget(self.webs)
+        arriba.addWidget(self.programas)
         arriba.addSpacing(28)
         arriba.addWidget(etiqueta("Asignatura"))
         arriba.addSpacing(12)
@@ -112,6 +115,8 @@ class Inicio(QWidget):
         self._pintar_fichas()
         self.poner_minutos(self._minutos)
         self.pintar_webs()
+        self.programas.setText(estado_programas(self._control.reglas, en_marcha=False))
+        self.programas.setVisible(bool(self.programas.text()))
         _, semana = self._control.semana()
         hoy = sum(semana.get(self._control.hoy(), {}).values(), timedelta(0))
         self.boton_diario.setText(f"Diario · hoy {largo(hoy)}" if hoy else "Diario")

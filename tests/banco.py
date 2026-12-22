@@ -3,6 +3,7 @@ from pathlib import Path
 
 from concentracion.control import Control
 from concentracion.datos.almacen import Almacen
+from concentracion.dominio.programas import Programa
 from concentracion.dominio.reloj import RelojSimulado
 from concentracion.edge.servidor import ServidorEdge
 from concentracion.sistema.base import Sistema
@@ -16,6 +17,7 @@ class SistemaFalso(Sistema):
     hay_atajos = True
     hay_arranque = True
     hay_edge = True
+    hay_programas = True
 
     def __init__(self):
         super().__init__()
@@ -26,6 +28,47 @@ class SistemaFalso(Sistema):
         self.arranque = False
         self.activada = None
         self.edge_preparado = 0
+        # Programas abiertos y qué hacen al pedirles el cierre: "cierra", "pregunta",
+        # "se esconde" o "no se deja". Los escondidos siguen en marcha sin ventana.
+        self.programas = {}
+        self.escondidos = {}
+        self.instalados = []  # navegadores
+        self.pedidos = []
+        self.forzados = []
+
+    def abrir_programa(self, nombre, al_cerrar="cierra"):
+        self.escondidos.pop(nombre, None)
+        self.programas[nombre] = al_cerrar
+
+    def programas_abiertos(self, sin_ventana=()):
+        exes = {n: f"{n.lower()}.exe" for n in [*self.programas, *self.escondidos]}
+        return [
+            Programa(exe, nombre)
+            for nombre, exe in sorted(exes.items())
+            if nombre in self.programas or exe in sin_ventana
+        ]
+
+    def pedir_cierre(self, exe):
+        self.pedidos.append(exe)
+        for nombre, al_cerrar in list(self.programas.items()):
+            if f"{nombre.lower()}.exe" == exe:
+                if al_cerrar == "no se deja":
+                    return False
+                if al_cerrar != "pregunta":
+                    del self.programas[nombre]
+                if al_cerrar == "se esconde":
+                    self.escondidos[nombre] = al_cerrar
+        return True
+
+    def forzar_cierre(self, exe):
+        self.forzados.append(exe)
+        for abiertos in (self.programas, self.escondidos):
+            for nombre in [n for n in abiertos if f"{n.lower()}.exe" == exe]:
+                del abiertos[nombre]
+        return True
+
+    def navegadores(self):
+        return self.instalados
 
     def sin_entrada(self):
         return self.quieto
@@ -114,12 +157,16 @@ class Banco:
         self.ventana.inicio.boton_empezar.click()
         self.ventana.temporizador.stop()  # el tiempo lo lleva la prueba
 
-    def pasar(self, lapso: timedelta):
+    def pasar(self, lapso: timedelta, paso=timedelta(seconds=20)):
         while lapso > timedelta(0):
-            paso = min(lapso, timedelta(seconds=20))
+            paso = min(lapso, paso)
             self.reloj.avanzar(paso)
             self.ventana.marcha.latido()
             lapso -= paso
+
+    def segundos(self, cuantos):
+        """Al ritmo real del temporizador, cuatro veces por segundo."""
+        self.pasar(timedelta(seconds=cuantos), timedelta(milliseconds=250))
 
     def terminar_y_guardar(self):
         self.ventana.marcha.boton_terminar.click()

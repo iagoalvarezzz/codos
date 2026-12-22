@@ -12,6 +12,7 @@ from ..edge.servidor import ServidorEdge
 from .estilo import AMARILLO, TINTA, hoja
 from .notas import Notas
 from .piezas import Cifra, boton, etiqueta, fila, frase, pagina, parrafo
+from .programas import estado_programas
 from .textos import hora, largo, reloj
 from .webs import estado_webs
 
@@ -51,6 +52,7 @@ class Marcha(QWidget):
         self.detalle = frase()
         self.progreso = parrafo()
         self.webs = parrafo()
+        self.programas = parrafo()
         self.notas = Notas(control)
         self.principal = boton("", self.hacer_principal, macizo=True, alto=64)
         for pieza in (self.principal, self.notas):  # al esconderse dejan su hueco
@@ -75,6 +77,7 @@ class Marcha(QWidget):
         caja.addSpacing(6)
         caja.addWidget(self.progreso)
         caja.addWidget(self.webs)
+        caja.addWidget(self.programas)
         caja.addSpacing(20)
         caja.addWidget(self.notas, 3)
         caja.addSpacing(12)
@@ -91,6 +94,7 @@ class Marcha(QWidget):
         self.asignatura.setText(self._control.asignatura)
         self.objetivo.setText(self._control.objetivo)
         self.webs.setVisible(bool(self._control.webs))
+        self.programas.setVisible(bool(self._control.programas))
         self._pintar()
 
     def latido(self) -> None:
@@ -177,6 +181,7 @@ class Marcha(QWidget):
         self.principal.setVisible(estado in PRINCIPAL)
         self.pausar.setVisible(estado not in (Estado.PAUSA, Estado.ENTRE_BLOQUES))
         self.pintar_webs()
+        self.programas.setText(estado_programas(self._control.reglas_ahora()))
         self.pintada.emit()
 
     def pintar_webs(self) -> None:

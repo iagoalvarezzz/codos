@@ -17,9 +17,11 @@ from PySide6.QtWidgets import (
 from ..control import Control
 from ..datos.almacen import Resultado, SesionInterrumpida
 from ..dominio.motor import Estado
+from ..dominio.programas import Orden
 from ..edge.servidor import ServidorEdge
 from ..sistema.base import Sistema
 from .ajustes import Ajustes
+from .aviso import AvisoCierre
 from .cierre import Cierre
 from .diario import Diario
 from .estilo import RECURSOS, hoja
@@ -27,6 +29,7 @@ from .inicio import Inicio
 from .marcha import PRINCIPAL, Marcha
 from .mini import Mini
 from .notas import NotaRapida
+from .programas import Programas
 from .textos import hora
 from .webs import Webs
 
@@ -61,6 +64,7 @@ class Ventana(QMainWindow):
         self.diario = Diario(control)
         self.ajustes = Ajustes(control, self.sistema)
         self.webs = Webs(control, self.sistema, self.edge)
+        self.programas = Programas(control, self.sistema)
         self.pantallas = QStackedWidget()
         for pantalla in (
             self.inicio,
@@ -69,10 +73,12 @@ class Ventana(QMainWindow):
             self.diario,
             self.ajustes,
             self.webs,
+            self.programas,
         ):
             self.pantallas.addWidget(pantalla)
         self.setCentralWidget(self.pantallas)
         self.nota = NotaRapida(control, self.sistema)
+        self.aviso = AvisoCierre()
         self._crear_menu()
         self._crear_mini()
         self.bandeja = QSystemTrayIcon(self._iconos[""], self)
@@ -90,6 +96,8 @@ class Ventana(QMainWindow):
         self.ajustes.atajos_cambiados.connect(self._registrar_atajos)
         self.ajustes.webs.connect(self.abrir_webs)
         self.webs.volver.connect(self.abrir_ajustes)
+        self.ajustes.programas.connect(self.abrir_programas)
+        self.programas.volver.connect(self.abrir_ajustes)
         self.edge.intento.connect(self.control.registrar_intento)
         self.edge.cambiado.connect(self._edge_cambia)
         self.marcha.terminar.connect(self.terminar)
@@ -159,6 +167,10 @@ class Ventana(QMainWindow):
     def abrir_webs(self) -> None:
         self.webs.mostrar()
         self._ir(self.webs)
+
+    def abrir_programas(self) -> None:
+        self.programas.mostrar()
+        self._ir(self.programas)
 
     def _edge_cambia(self) -> None:
         self.webs.pintar_conexion()
@@ -242,6 +254,22 @@ class Ventana(QMainWindow):
             despierto = estado in (Estado.BLOQUE, Estado.DESCANSO)
         self.sistema.mantener_despierto(despierto)
         self.edge.poner(self.control.bloqueo())
+        if self.sistema.hay_programas:
+            self._vigilar()
+
+    def _vigilar(self) -> None:
+        """Cierra los programas a los que les ha llegado la hora y enseña la cuenta atrás."""
+        cerrar = {
+            Orden.PEDIR: self.sistema.pedir_cierre,
+            Orden.FORZAR: self.sistema.forzar_cierre,
+        }
+        for orden, programa in self.control.vigilar(self.sistema.programas_abiertos):
+            if not cerrar[orden](programa.exe) and self.control.no_se_deja(programa.exe):
+                self._globo(
+                    f"No puedo cerrar {programa.nombre}",
+                    "Está abierto como administrador. Ciérralo tú.",
+                )
+        self.aviso.poner(self.control.por_cerrar())
 
     def _avisar(self) -> None:
         QApplication.beep()
@@ -303,7 +331,7 @@ class Ventana(QMainWindow):
         self.edge.cerrar()
         self.sistema.mantener_despierto(False)
         self.sistema.poner_atajos({})
-        for pieza in (self.mini, self.nota, self.bandeja):
+        for pieza in (self.mini, self.nota, self.aviso, self.bandeja):
             pieza.hide()
         self.hide()
         self.salir.emit()

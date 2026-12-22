@@ -21,6 +21,7 @@ from .piezas import (
     parrafo,
     vestir,
 )
+from .programas import resumen
 from .textos import largo
 from .webs import cuantas
 
@@ -96,6 +97,7 @@ class Ajustes(QWidget):
     volver = Signal()
     atajos_cambiados = Signal()
     webs = Signal()
+    programas = Signal()
 
     def __init__(self, control: Control, sistema: Sistema) -> None:
         super().__init__()
@@ -114,6 +116,10 @@ class Ajustes(QWidget):
             self.valores["webs"] = frase(px=26)
             abrir_webs = boton("Cambiar", self.webs.emit, alto=40)
             self._linea(caja, "webs", "Webs bloqueadas", abrir_webs)
+        if sistema.hay_programas:
+            self.valores["programas"] = frase(px=26)
+            abrir_programas = boton("Cambiar", self.programas.emit, alto=40)
+            self._linea(caja, "programas", "Programas", abrir_programas)
         for clave, (titulo, valores) in MINUTOS.items():
             self._linea_pasos(caja, clave, titulo, valores)
         self._linea_pasos(caja, "bloques_por_ciclo", "Descanso largo cada", [*range(1, 13)])
@@ -142,6 +148,8 @@ class Ajustes(QWidget):
     def mostrar(self) -> None:
         if "webs" in self.valores:
             self.valores["webs"].setText(cuantas(len(self._control.webs)))
+        if "programas" in self.valores:
+            self.valores["programas"].setText(resumen(self._control.reglas))
 
     def _linea(self, caja: QVBoxLayout, clave: str, titulo: str, pieza: QWidget) -> None:
         texto = QVBoxLayout()
