@@ -18,7 +18,7 @@ Etiquetas: **Hecho** (comprobado aquí o en la fuente citada), **Inferencia** (d
 | D8 | Si hay una pregunta en pantalla no se vuelve a pedir el cierre de esa ventana | Pulsar la X de la pregunta equivale a contestarla. Windows deshabilita la ventana que hay detrás de un cuadro modal [2] y así se reconoce |
 | D9 | **Forzar** pide primero el cierre normal y, si 10 segundos después el programa sigue en marcha, lo termina | Da una segunda ocasión de guardar. Apagado al principio, y no existe en **Permitir solo** |
 | D10 | Rige las mismas horas que las webs: bloque, tiempo extra y sus pausas. En el descanso y entre bloques no se cierra nada | Un solo comportamiento que recordar |
-| D11 | Los otros navegadores instalados salen como sugerencia | Es la salida que daba la especificación para los navegadores sin extensión |
+| D11 | Los otros navegadores instalados salen como sugerencia. Se leen del registro de Windows [6] | Es la salida que daba la especificación para los navegadores sin extensión |
 
 ## 2. Cómo funciona
 
