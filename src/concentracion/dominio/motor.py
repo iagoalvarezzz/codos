@@ -1,0 +1,305 @@
+"""Máquina de estados de una sesión.
+
+El motor no consulta la hora: cada método recibe el instante actual y devuelve los avisos
+que ese paso ha provocado. La interfaz lo actualiza cada segundo.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import StrEnum
+
+from .plan import (
+    CERO,
+    Config,
+    Paso,
+    TipoPaso,
+    duracion_bloque,
+    duracion_descanso,
+    planificar,
+)
+from .reloj import Instante
+from .tramos import ESTUDIO, TipoTramo, Tramo, total_estudio
+
+
+class Estado(StrEnum):
+    PREPARADO = "preparado"
+    BLOQUE = "bloque"
+    EXTRA = "extra"
+    DESCANSO = "descanso"
+    ENTRE_BLOQUES = "entre_bloques"
+    PAUSA = "pausa"
+    CERRADA = "cerrada"
+
+
+class Aviso(StrEnum):
+    FIN_BLOQUE = "fin_bloque"
+    FIN_DESCANSO = "fin_descanso"
+    SIGUE_EN_MARCHA = "sigue_en_marcha"
+    OBJETIVO_CUMPLIDO = "objetivo_cumplido"
+    PAUSA_POR_SUSPENSION = "pausa_por_suspension"
+
+
+class AccionNoPermitida(Exception):
+    pass
+
+
+@dataclass
+class _Abierto:
+    tipo: TipoTramo
+    inicio: datetime
+    desde: Instante
+
+
+class Motor:
+    def __init__(
+        self,
+        config: Config | None = None,
+        objetivo: timedelta | None = None,
+        ciclo: int = 0,
+    ) -> None:
+        """`ciclo` son los bloques cumplidos desde el último descanso largo."""
+        self.config = config or Config()
+        self.estado = Estado.PREPARADO
+        self.tramos: list[Tramo] = []
+        self.ciclo = ciclo
+        self.bloque = 0
+        self.duracion_bloque = self.config.bloque
+        self.duracion_descanso = CERO
+        self._abierto: _Abierto | None = None
+        self._antes_de_pausa = Estado.PREPARADO
+        self._ultima: Instante | None = None
+        # Tiempo ya cerrado del bloque, del extra y del descanso en curso.
+        self._acumulado = dict.fromkeys(TipoTramo, CERO)
+        self._trabajado = CERO
+        self._avisos_extra = 0
+        self.cambiar_objetivo(objetivo)
+
+    # Consultas
+
+    def estudiado(self, ahora: Instante) -> timedelta:
+        return total_estudio(self.tramos) + self._estudio_abierto(ahora)
+
+    def restante(self, ahora: Instante) -> timedelta | None:
+        """Estudio que falta para el objetivo, o None si no hay objetivo."""
+        if self.objetivo is None:
+            return None
+        return max(self.objetivo - self.estudiado(ahora), CERO)
+
+    def contador(self, ahora: Instante) -> timedelta:
+        """Lo que falta de bloque o descanso, o lo que va de extra o de pausa."""
+        estado = self.estado
+        if estado is Estado.BLOQUE:
+            return max(self.duracion_bloque - self._llevado(TipoTramo.BLOQUE, ahora), CERO)
+        if estado is Estado.DESCANSO:
+            return max(self.duracion_descanso - self._llevado(TipoTramo.DESCANSO, ahora), CERO)
+        if estado is Estado.EXTRA:
+            return self._llevado(TipoTramo.EXTRA, ahora)
+        if estado is Estado.PAUSA:
+            return self._transcurrido(ahora)
+        return CERO
+
+    def proyeccion(self, ahora: Instante) -> list[Paso]:
+        """Pasos que faltan para el objetivo si se descansa cuando toca."""
+        restante = self.restante(ahora)
+        if restante is None or self.estado is Estado.CERRADA:
+            return []
+        estado = self._antes_de_pausa if self.estado is Estado.PAUSA else self.estado
+        trabajado = self._trabajado + self._estudio_abierto(ahora)
+        ciclo = self.ciclo
+        pasos: list[Paso] = []
+
+        if estado is Estado.DESCANSO:
+            queda = self.duracion_descanso - self._llevado(TipoTramo.DESCANSO, ahora)
+            pasos.append(Paso(TipoPaso.DESCANSO, max(queda, CERO)))
+        elif estado in (Estado.BLOQUE, Estado.EXTRA) and restante > CERO:
+            if estado is Estado.BLOQUE:
+                queda = self.duracion_bloque - self._llevado(TipoTramo.BLOQUE, ahora)
+                queda = min(queda, restante)
+                ciclo += 1
+            else:
+                # Con muy poco por delante sale mejor terminar que descansar.
+                queda = restante if restante < self.config.bloque_minimo else CERO
+            if queda > CERO:
+                pasos.append(Paso(TipoPaso.ESTUDIO, queda))
+                restante -= queda
+                trabajado += queda
+            if restante > CERO:
+                largo = ciclo >= self.config.bloques_por_ciclo
+                descanso = duracion_descanso(self.config, trabajado, largo)
+                pasos.append(Paso(TipoPaso.DESCANSO, descanso))
+                ciclo = 0 if largo else ciclo
+        return pasos + planificar(self.config, restante, ciclo)
+
+    def fin_estimado(self, ahora: Instante) -> datetime | None:
+        if self.objetivo is None or self.estado is Estado.CERRADA:
+            return None
+        return ahora.utc + sum((p.duracion for p in self.proyeccion(ahora)), CERO)
+
+    # Acciones
+
+    def cambiar_objetivo(self, objetivo: timedelta | None) -> None:
+        if objetivo is not None and objetivo <= CERO:
+            raise ValueError("El objetivo debe ser mayor que cero")
+        self.objetivo = objetivo
+        self._objetivo_avisado = False
+
+    def empezar(self, ahora: Instante) -> list[Aviso]:
+        """Arranca el primer bloque, o el siguiente tras un descanso."""
+        avisos = self.actualizar(ahora)
+        self._exigir("empezar", Estado.PREPARADO, Estado.ENTRE_BLOQUES)
+        self.bloque += 1
+        self.duracion_bloque = duracion_bloque(self.config, self.restante(ahora))
+        self._acumulado = dict.fromkeys(TipoTramo, CERO)
+        self._avisos_extra = 0
+        inicio = max(ahora.utc, self.tramos[-1].fin) if self.tramos else ahora.utc
+        self._abrir(Estado.BLOQUE, inicio, ahora)
+        return avisos
+
+    def descansar(self, ahora: Instante) -> list[Aviso]:
+        avisos = self.actualizar(ahora)
+        self._exigir("descansar", Estado.EXTRA)
+        fin = self._cerrar(ahora)
+        largo = self.ciclo >= self.config.bloques_por_ciclo
+        self.duracion_descanso = duracion_descanso(self.config, self._trabajado, largo)
+        if largo:
+            self.ciclo = 0
+        self._trabajado = CERO
+        self._abrir(Estado.DESCANSO, fin, ahora)
+        return avisos
+
+    def terminar_descanso(self, ahora: Instante) -> list[Aviso]:
+        avisos = self.actualizar(ahora)
+        if self.estado is not Estado.ENTRE_BLOQUES:
+            self._exigir("terminar el descanso", Estado.DESCANSO)
+            self._cerrar(ahora)
+            self.estado = Estado.ENTRE_BLOQUES
+        return avisos
+
+    def pausar(self, ahora: Instante) -> list[Aviso]:
+        avisos = self.actualizar(ahora)
+        self._exigir("pausar", Estado.BLOQUE, Estado.EXTRA, Estado.DESCANSO)
+        self._pausar_en(ahora)
+        return avisos
+
+    def reanudar(self, ahora: Instante) -> list[Aviso]:
+        avisos = self.actualizar(ahora)
+        self._exigir("reanudar", Estado.PAUSA)
+        fin = self._cerrar(ahora)
+        self._abrir(self._antes_de_pausa, fin, ahora)
+        return avisos
+
+    def suspender(self, ahora: Instante) -> list[Aviso]:
+        """Windows avisa de que va a suspenderse. El descanso sigue corriendo."""
+        avisos = self.actualizar(ahora)
+        if self.estado in (Estado.BLOQUE, Estado.EXTRA):
+            self._pausar_en(ahora)
+            avisos.append(Aviso.PAUSA_POR_SUSPENSION)
+        return avisos
+
+    def salir(self, ahora: Instante) -> list[Aviso]:
+        avisos = self.actualizar(ahora)
+        if self.estado is Estado.CERRADA:
+            raise AccionNoPermitida("La sesión ya está cerrada")
+        if self._abierto:
+            self._cerrar(ahora)
+        self.estado = Estado.CERRADA
+        return avisos
+
+    def actualizar(self, ahora: Instante) -> list[Aviso]:
+        avisos: list[Aviso] = []
+        ultima = self._ultima
+        salto = ultima is not None and (
+            max(ahora.mono - ultima.mono, ahora.utc - ultima.utc) > self.config.salto_maximo
+        )
+        if salto and self.estado in (Estado.BLOQUE, Estado.EXTRA):
+            # No llegó el aviso de suspensión: el tramo acaba en la última señal.
+            self._pausar_en(ultima)
+            avisos.append(Aviso.PAUSA_POR_SUSPENSION)
+        self._ultima = ahora
+
+        if self.estado is Estado.BLOQUE and self._cumplido(self.duracion_bloque, ahora):
+            self.ciclo += 1
+            self._abrir(Estado.EXTRA, *self._cerrar_en_limite(self.duracion_bloque))
+            avisos.append(Aviso.FIN_BLOQUE)
+        elif self.estado is Estado.DESCANSO and self._cumplido(self.duracion_descanso, ahora):
+            self._cerrar_en_limite(self.duracion_descanso)
+            self.estado = Estado.ENTRE_BLOQUES
+            avisos.append(Aviso.FIN_DESCANSO)
+
+        if self.estado is Estado.EXTRA:
+            tocan = self._llevado(TipoTramo.EXTRA, ahora) // self.config.aviso_extra_cada
+            if tocan > self._avisos_extra:
+                self._avisos_extra = tocan
+                avisos.append(Aviso.SIGUE_EN_MARCHA)
+
+        if (
+            self.objetivo is not None
+            and not self._objetivo_avisado
+            and self.estudiado(ahora) >= self.objetivo
+        ):
+            self._objetivo_avisado = True
+            avisos.append(Aviso.OBJETIVO_CUMPLIDO)
+        return avisos
+
+    # Interno
+
+    def _exigir(self, accion: str, *estados: Estado) -> None:
+        if self.estado not in estados:
+            raise AccionNoPermitida(f"No se puede {accion} en estado «{self.estado}»")
+
+    def _transcurrido(self, ahora: Instante) -> timedelta:
+        """Duración del tramo abierto.
+
+        El estudio se mide solo con el reloj monótono. Descansos y pausas usan el mayor de
+        los dos relojes, para que corran también con el PC suspendido.
+        """
+        abierto = self._abierto
+        if abierto is None:
+            return CERO
+        mono = max(ahora.mono - abierto.desde.mono, CERO)
+        if abierto.tipo in ESTUDIO:
+            return mono
+        return max(mono, ahora.utc - abierto.desde.utc)
+
+    def _estudio_abierto(self, ahora: Instante) -> timedelta:
+        if self._abierto and self._abierto.tipo in ESTUDIO:
+            return self._transcurrido(ahora)
+        return CERO
+
+    def _llevado(self, tipo: TipoTramo, ahora: Instante) -> timedelta:
+        abierto = self._abierto
+        en_curso = self._transcurrido(ahora) if abierto and abierto.tipo is tipo else CERO
+        return self._acumulado[tipo] + en_curso
+
+    def _cumplido(self, duracion: timedelta, ahora: Instante) -> bool:
+        return self._llevado(self._abierto.tipo, ahora) >= duracion
+
+    def _abrir(self, estado: Estado, inicio: datetime, desde: Instante) -> None:
+        self.estado = estado
+        self._abierto = _Abierto(TipoTramo(estado.value), inicio, desde)
+
+    def _registrar(self, duracion: timedelta) -> datetime:
+        abierto = self._abierto
+        self._abierto = None
+        fin = abierto.inicio + duracion
+        if duracion > CERO:
+            self.tramos.append(Tramo(abierto.tipo, abierto.inicio, fin, self.bloque))
+        self._acumulado[abierto.tipo] += duracion
+        if abierto.tipo in ESTUDIO:
+            self._trabajado += duracion
+        return fin
+
+    def _cerrar(self, ahora: Instante) -> datetime:
+        return self._registrar(self._transcurrido(ahora))
+
+    def _cerrar_en_limite(self, limite: timedelta) -> tuple[datetime, Instante]:
+        """Cierra el tramo justo al cumplirse el tiempo, aunque la actualización llegue tarde."""
+        abierto = self._abierto
+        duracion = max(limite - self._acumulado[abierto.tipo], CERO)
+        desde = Instante(abierto.desde.mono + duracion, abierto.desde.utc + duracion)
+        return self._registrar(duracion), desde
+
+    def _pausar_en(self, momento: Instante) -> None:
+        self._antes_de_pausa = self.estado
+        fin = self._cerrar(momento)
+        self._abrir(Estado.PAUSA, fin, momento)
