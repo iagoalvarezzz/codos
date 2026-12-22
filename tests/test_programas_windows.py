@@ -4,10 +4,8 @@ QT_QPA_PLATFORM=windows pytest tests/test_programas_windows.py
 """
 
 import json
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -160,36 +158,16 @@ def test_con_solo_permitidos_no_entra_nada_de_windows():
     assert not [ruta for ruta in propias if es_del_sistema(ruta, programas.WINDOWS)]
 
 
-@pytest.fixture
-def carpeta_de_todos():
-    """La de pytest solo la puede abrir un administrador."""
-    carpeta = Path(tempfile.gettempdir()) / f"concentracion-{time.time_ns()}"
-    carpeta.mkdir()
-    yield carpeta
-    shutil.rmtree(carpeta, ignore_errors=True)
-
-
-def test_no_puede_con_uno_abierto_como_administrador(abrir, carpeta_de_todos):
+def test_no_puede_con_uno_abierto_como_administrador(abrir):
     """El programa de prueba hereda los permisos de administrador de GitHub Actions."""
     prueba = abrir()
-    salida, guion = carpeta_de_todos / "sonda.json", carpeta_de_todos / "sonda.cmd"
-    errores = carpeta_de_todos / "errores.txt"
-    sonda = AQUI / "sonda_sin_permisos.py"
-    guion.write_text(f'@"{sys.executable}" "{sonda}" {EXE} "{salida}" > "{errores}" 2>&1\n')
-    # 0x20000 es un usuario normal, como cuando se abre la aplicación con doble clic.
-    lanzado = subprocess.run(
-        ["runas", "/trustlevel:0x20000", str(guion)], capture_output=True, text=True, timeout=10
-    )
-    print(lanzado)
-    limite = time.monotonic() + 12
-    while not salida.exists() and time.monotonic() < limite:
-        time.sleep(0.1)
-    print(errores.read_text(errors="replace") if errores.exists() else "No ha llegado a empezar")
-    resultado = json.loads(salida.read_text(encoding="utf-8"))
-    print(resultado)
-    if resultado["administrador"]:
-        pytest.skip("No se ha podido lanzar sin permisos de administrador")
-    assert resultado == {"administrador": False, "visto": True, "pedir": False, "forzar": False}
+    orden = [sys.executable, AQUI / "sonda_sin_permisos.py", EXE]
+    sonda = subprocess.run(orden, capture_output=True, text=True, timeout=15)
+    print(sonda)
+    visto, pedir, forzar = json.loads(sonda.stdout)
+    # Lo ve, pero Windows no deja pedirle el cierre ni terminarlo.
+    assert visto and not pedir and not forzar
+    time.sleep(0.5)
     assert prueba.proceso.poll() is None and prueba.apuntado("cierre") == []
 
 
