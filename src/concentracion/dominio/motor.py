@@ -99,6 +99,15 @@ class Motor:
             return None
         return max(self.objetivo - self.estudiado(ahora), CERO)
 
+    def antes_de_tiempo(self, ahora: Instante) -> bool:
+        """Si terminar ahora deja a medias lo previsto o, sin horas previstas, el bloque."""
+        if self.estado is Estado.CERRADA:
+            return False
+        if self.objetivo is not None:
+            return self.estudiado(ahora) < self.objetivo
+        estado = self._antes_de_pausa if self.estado is Estado.PAUSA else self.estado
+        return estado is Estado.BLOQUE
+
     def trabajado(self, ahora: Instante) -> timedelta:
         """Estudio desde el último descanso."""
         return self._trabajado + self._estudio_abierto(ahora)

@@ -108,8 +108,9 @@ def test_arrastrar_el_mini_recuerda_el_sitio_y_no_abre(con_bandeja, qtbot):
     qtbot.mouseRelease(v.mini, boton, pos=QPoint(10, 10))
     assert not v.isVisible()
     assert v.mini.pos() == QPoint(150, 130)
+    banco.soltar()
     otra = Ventana(banco.control, sistema=SistemaFalso())
-    qtbot.addWidget(otra, before_close_func=lambda _: banco.soltar())
+    qtbot.addWidget(otra)
     assert otra.mini.pos() == QPoint(150, 130)
     # Si ese monitor ya no está, vuelve a la pantalla principal.
     otra.mini.colocar(QPoint(90_000, 90_000))

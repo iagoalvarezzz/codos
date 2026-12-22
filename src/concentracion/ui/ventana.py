@@ -30,6 +30,7 @@ from .marcha import PRINCIPAL, Marcha
 from .mini import Mini
 from .notas import NotaRapida
 from .programas import Programas
+from .salida import SalidaEstricta
 from .textos import hora
 from .webs import Webs
 
@@ -60,6 +61,7 @@ class Ventana(QMainWindow):
 
         self.inicio = Inicio(control, self.edge)
         self.marcha = Marcha(control, self.edge)
+        self.salida = SalidaEstricta(control)
         self.cierre = Cierre(control)
         self.diario = Diario(control)
         self.ajustes = Ajustes(control, self.sistema)
@@ -69,6 +71,7 @@ class Ventana(QMainWindow):
         for pantalla in (
             self.inicio,
             self.marcha,
+            self.salida,
             self.cierre,
             self.diario,
             self.ajustes,
@@ -99,9 +102,12 @@ class Ventana(QMainWindow):
         self.programas.volver.connect(self.abrir_ajustes)
         self.edge.intento.connect(self.control.registrar_intento)
         self.edge.cambiado.connect(self._edge_cambia)
-        self.marcha.terminar.connect(self.terminar)
+        self.marcha.terminar.connect(self.pedir_terminar)
+        self.salida.seguir.connect(lambda: self._ir(self.marcha))
+        self.salida.terminar.connect(self.terminar)
         self.marcha.avisado.connect(self._avisar)
         self.marcha.pintada.connect(self._sincronizar)
+        self.marcha.pintada.connect(self._pintar_salida)
         self.marcha.nota.connect(self.nota.abrir)
         self.cierre.guardar.connect(self.guardar)
         self.sistema.se_suspende.connect(self._suspender)
@@ -177,6 +183,22 @@ class Ventana(QMainWindow):
         self.marcha.mostrar()
         self._ir(self.marcha)
         self.temporizador.start()
+
+    def pedir_terminar(self) -> None:
+        if not self.control.cuesta_salir:
+            self.terminar()
+        elif self.pantallas.currentWidget() is not self.salida:
+            self.salida.mostrar()
+            self._ir(self.salida)
+
+    def _pintar_salida(self) -> None:
+        if self.pantallas.currentWidget() is not self.salida:
+            return
+        if self.control.cuesta_salir:
+            self.salida.pintar()
+        else:
+            # Mientras esperaba ha cumplido lo previsto: ya puede terminar sin más.
+            self._ir(self.marcha)
 
     def terminar(self) -> None:
         self.temporizador.stop()
@@ -300,6 +322,9 @@ class Ventana(QMainWindow):
         """Salir del todo, desde la bandeja o el mini contador."""
         if self._estudiando:
             self.abrir()
+            if self.control.cuesta_salir:
+                self.pedir_terminar()
+                return
             if not self._confirmar_salida():
                 return
         self._acabar()
@@ -325,6 +350,9 @@ class Ventana(QMainWindow):
             if not self.control.preferencia("aviso_bandeja"):
                 self.control.guardar_preferencia("aviso_bandeja", "1")
                 self._globo("Sigo contando", "Ábreme desde este icono, junto al reloj.")
+        elif self._estudiando and self.control.cuesta_salir:
+            evento.ignore()
+            self.pedir_terminar()
         elif self._estudiando and not self._confirmar_salida():
             evento.ignore()
         else:

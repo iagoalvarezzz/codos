@@ -22,6 +22,12 @@ ROTULOS = {
     Estado.ENTRE_BLOQUES: "Siguiente bloque",
     Estado.PAUSA: "En pausa",
 }
+EN_EL_DESCANSO = (
+    "Levántate y da una vuelta",
+    "Levántate y bebe agua",
+    "Levántate y estira la espalda",
+    "Levántate y asómate a la ventana",
+)
 PRINCIPAL = {
     Estado.EXTRA: "descansar",
     Estado.DESCANSO: "terminar_descanso",
@@ -50,6 +56,7 @@ class Marcha(QWidget):
         self.estado = etiqueta()
         self.contador = Cifra(maximo=120)
         self.detalle = frase()
+        self.invitacion = frase(px=26)
         self.progreso = parrafo()
         self.webs = parrafo()
         self.programas = parrafo()
@@ -73,6 +80,7 @@ class Marcha(QWidget):
         caja.addSpacing(12)
         caja.addWidget(self.contador)
         caja.addSpacing(16)
+        caja.addWidget(self.invitacion)
         caja.addWidget(self.detalle)
         caja.addSpacing(6)
         caja.addWidget(self.progreso)
@@ -158,6 +166,10 @@ class Marcha(QWidget):
         elif self._suspendido:
             detalle = "El PC se suspendió"
         self.detalle.setText(detalle)
+        descansando = estado is Estado.DESCANSO
+        self.detalle.setHidden(descansando)
+        self.invitacion.setVisible(descansando)
+        self.invitacion.setText(EN_EL_DESCANSO[(motor.bloque - 1) % len(EN_EL_DESCANSO)])
 
         progreso = f"Llevas {largo(motor.estudiado(ahora))}"
         if restante is not None:

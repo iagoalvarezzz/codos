@@ -102,6 +102,22 @@ def cabecera(titulo: str, volver: Callable) -> QHBoxLayout:
     return linea
 
 
+class SoloPara(QLabel):
+    """Recuerda que lo que se está cambiando es de una sola asignatura."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFont(texto())
+        self.setWordWrap(True)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setContentsMargins(0, 0, 0, 20)
+        self.hide()
+
+    def poner(self, asignatura: str) -> None:
+        self.setText(f"Solo para {asignatura}")
+        self.setVisible(bool(asignatura))
+
+
 class Cifra(QLabel):
     """La cifra grande de cada pantalla. Encoge si no cabe, sin mover lo demás."""
 

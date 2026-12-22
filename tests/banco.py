@@ -3,6 +3,7 @@ from pathlib import Path
 
 from concentracion.control import Control
 from concentracion.datos.almacen import Almacen
+from concentracion.dominio.estricto import FRASE
 from concentracion.dominio.programas import Programa
 from concentracion.dominio.reloj import RelojSimulado
 from concentracion.edge.servidor import ServidorEdge
@@ -159,6 +160,12 @@ class Banco:
     def segundos(self, cuantos):
         """Al ritmo real del temporizador, cuatro veces por segundo."""
         self.pasar(timedelta(seconds=cuantos), timedelta(milliseconds=250))
+
+    def pedir_salida(self, frase=FRASE, espera=60):
+        """Modo estricto: pulsa Terminar, espera y escribe."""
+        self.ventana.marcha.boton_terminar.click()
+        self.segundos(espera)
+        self.ventana.salida.campo.setText(frase)
 
     def terminar_y_guardar(self):
         self.ventana.marcha.boton_terminar.click()

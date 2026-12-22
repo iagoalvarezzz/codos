@@ -113,13 +113,19 @@ class Inicio(QWidget):
         if self._elegida not in nombres:
             self._elegida = next(iter(nombres), "")
         self._pintar_fichas()
+        self._usar_sus_ajustes()
         self.poner_minutos(self._minutos)
-        self.pintar_webs()
-        self.programas.setText(estado_programas(self._control.reglas, en_marcha=False))
-        self.programas.setVisible(bool(self.programas.text()))
         _, semana = self._control.semana()
         hoy = sum(semana.get(self._control.hoy(), {}).values(), timedelta(0))
         self.boton_diario.setText(f"Diario · hoy {largo(hoy)}" if hoy else "Diario")
+
+    def _usar_sus_ajustes(self) -> None:
+        """Los de la asignatura elegida: cambian el reparto y lo que se bloquea."""
+        self._control.elegir_perfil(self._elegida)
+        self.actualizar_hora()
+        self.pintar_webs()
+        self.programas.setText(estado_programas(self._control.reglas, en_marcha=False))
+        self.programas.setVisible(bool(self.programas.text()))
 
     def pintar_webs(self) -> None:
         self.webs.setText(estado_webs(len(self._control.webs), self._edge, en_marcha=False))
@@ -203,6 +209,7 @@ class Inicio(QWidget):
         if self._elegida == nombre:
             self._elegida = next(iter(self._control.asignaturas()), "")
         self._pintar_fichas()
+        self._usar_sus_ajustes()
 
     def _elegir(self, nombre: str) -> None:
         """Marca la ficha sin rehacer la lista, para no perder el foco del teclado."""
@@ -212,6 +219,7 @@ class Inicio(QWidget):
         for i in range(self.fichas.count()):
             ficha = self.fichas.itemAt(i).widget()
             ficha.setChecked(ficha.accessibleName() == nombre)
+        self._usar_sus_ajustes()
         self._activar()
 
     def _escribir(self) -> None:
@@ -222,6 +230,7 @@ class Inicio(QWidget):
         if self.nueva.text().strip():
             self._elegida = self._control.nueva_asignatura(self.nueva.text())
             self._pintar_fichas()
+            self._usar_sus_ajustes()
             self.objetivo.setFocus()
 
     def _activar(self) -> None:

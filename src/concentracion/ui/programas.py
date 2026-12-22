@@ -9,7 +9,18 @@ from ..control import Control
 from ..dominio.programas import Programa, Reglas
 from ..sistema.base import Sistema
 from .estilo import titular
-from .piezas import Flujo, boton, cabecera, desplazable, etiqueta, fila, frase, pagina, parrafo
+from .piezas import (
+    Flujo,
+    SoloPara,
+    boton,
+    cabecera,
+    desplazable,
+    etiqueta,
+    fila,
+    frase,
+    pagina,
+    parrafo,
+)
 
 MIRAR_CADA_MS = 2000
 
@@ -53,6 +64,7 @@ class Programas(QWidget):
         }
         for pieza in self.modos.values():
             pieza.setCheckable(True)
+        self.para = SoloPara()
         self.explicacion = parrafo()
         self.lineas = QVBoxLayout()
         self.lineas.setSpacing(10)
@@ -75,6 +87,7 @@ class Programas(QWidget):
         caja.setContentsMargins(0, 0, 0, 0)
         caja.setSpacing(0)
         caja.addSpacing(14)
+        caja.addWidget(self.para)
         caja.addLayout(fila(*self.modos.values(), None))
         caja.addSpacing(14)
         caja.addWidget(self.explicacion)
@@ -104,6 +117,7 @@ class Programas(QWidget):
         self._reloj.timeout.connect(self.mirar)
 
     def mostrar(self) -> None:
+        self.para.poner(self._control.perfil)
         self._abiertos = self._sistema.programas_abiertos()
         self._navegadores = self._sistema.navegadores()
         self._pintar()

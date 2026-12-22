@@ -5,8 +5,8 @@ from collections.abc import Callable, Collection, Iterable
 from contextlib import suppress
 from datetime import date, datetime, timedelta
 
-from .ajustes import guardar_config, leer_config
-from .datos.almacen import Almacen, Nota, Resultado
+from .ajustes import DE_PERFIL, MODO_PROGRAMAS, guardar_config, leer_config
+from .datos.almacen import EPOCA, GENERAL, Almacen, Nota, Resultado
 from .dominio.bloqueo import Bloqueo, leer_web, mostrar_web
 from .dominio.inactividad import UMBRAL, Ausencia, DetectorInactividad
 from .dominio.informes import dia_de, inicio_del_dia, totales
@@ -36,6 +36,9 @@ class Control:
         self._reloj = reloj
         self._sin_entrada = sin_entrada
         self._detector = DetectorInactividad()
+        # Asignatura de la que son los ajustes que se están usando. Vacía si son los generales.
+        self.perfil = ""
+        self._perfil = GENERAL
         self.config = leer_config(almacen)
         self.motor: Motor | None = None
         self.asignatura = ""
@@ -56,9 +59,8 @@ class Control:
         return self._reloj.ahora()
 
     def cambiar_config(self, config: Config) -> None:
-        if self.en_marcha:
-            raise AccionNoPermitida("La configuración solo se cambia con el temporizador parado")
-        guardar_config(self._almacen, config)
+        self._exigir_parado()
+        guardar_config(self._almacen, config, self._perfil)
         self.config = config
 
     def preferencia(self, clave: str, inicial: str = "") -> str:
@@ -67,6 +69,56 @@ class Control:
 
     def guardar_preferencia(self, clave: str, valor: str) -> None:
         self._almacen.guardar_ajustes({clave: valor})
+
+    # Ajustes propios de una asignatura
+
+    def perfiles(self) -> list[str]:
+        """Las asignaturas que tienen los suyos."""
+        return self._almacen.perfiles()
+
+    def elegir_perfil(self, asignatura: str = "") -> None:
+        """Desde aquí, la configuración y las listas son las suyas o, si no tiene, las generales."""
+        self._exigir_parado()
+        self._perfil = self._almacen.perfil(asignatura)
+        self.perfil = "" if self._perfil == GENERAL else asignatura
+        self.config = leer_config(self._almacen, self._perfil)
+
+    def crear_perfil(self, asignatura: str) -> None:
+        self._exigir_parado()
+        self._almacen.crear_perfil(asignatura, DE_PERFIL)
+        self.elegir_perfil(asignatura)
+
+    def quitar_perfil(self) -> None:
+        """La asignatura vuelve a usar los ajustes generales."""
+        self._exigir_parado()
+        self._almacen.quitar_perfil(self._perfil)
+        self.elegir_perfil()
+
+    # Modo estricto y objetivo de la semana
+
+    @property
+    def estricto(self) -> bool:
+        return self.preferencia("estricto") == "1"
+
+    @estricto.setter
+    def estricto(self, valor: bool) -> None:
+        self._exigir_parado()
+        self.guardar_preferencia("estricto", "1" if valor else "0")
+
+    @property
+    def cuesta_salir(self) -> bool:
+        return self.en_marcha and self.estricto and self.motor.antes_de_tiempo(self.ahora())
+
+    @property
+    def horas_semana(self) -> int:
+        """Las que se quieren estudiar cada semana. 0 si no hay objetivo."""
+        return int(self.preferencia("horas_semana", "0"))
+
+    @horas_semana.setter
+    def horas_semana(self, valor: int) -> None:
+        self.guardar_preferencia("horas_semana", str(valor))
+
+    # Asignaturas y horas
 
     def asignaturas(self) -> list[str]:
         return [a.nombre for a in self._almacen.asignaturas()]
@@ -105,6 +157,7 @@ class Control:
         if self.en_marcha:
             raise AccionNoPermitida("Ya hay una sesión en marcha")
         ficha = self._almacen.asignatura(asignatura)
+        self.elegir_perfil(ficha.nombre)
         motor = Motor(self.config, previsto, self.ciclo_inicial())
         ahora = self.ahora()
         self._sesion_id = self._almacen.abrir_sesion(ficha.id, objetivo, previsto, ahora.utc)
@@ -188,6 +241,11 @@ class Control:
         tramos: list[tuple[str, Tramo]] = self._almacen.tramos_entre(desde, hasta)
         return dias, totales(tramos)
 
+    def historial(self) -> dict[date, dict[str, timedelta]]:
+        """Todo el estudio registrado, por día y asignatura."""
+        fin = self.ahora().utc + timedelta(days=1)
+        return totales(self._almacen.tramos_entre(EPOCA, fin))
+
     def hoy(self) -> date:
         return dia_de(self.ahora().utc)
 
@@ -195,7 +253,7 @@ class Control:
 
     @property
     def webs(self) -> list[str]:
-        return self._almacen.webs()
+        return self._almacen.webs(self._perfil)
 
     def poner_web(self, escrito: str) -> str | None:
         """La añade a la lista y devuelve su forma corta. None si no es una web."""
@@ -209,7 +267,7 @@ class Control:
 
     def _cambiar_webs(self, webs: set[str]) -> None:
         self._exigir_parado()
-        self._almacen.guardar_webs(sorted(webs))
+        self._almacen.guardar_webs(sorted(webs), self._perfil)
 
     def bloqueo(self) -> Bloqueo:
         """Lo que hay que bloquear en este momento."""
@@ -230,12 +288,13 @@ class Control:
     @property
     def solo_permitidos(self) -> bool:
         """Hay dos listas, la de bloqueados y la de permitidos, y solo se usa una."""
-        return self.preferencia("programas") == "permitir"
+        return self._almacen.ajuste(MODO_PROGRAMAS, self._perfil) == "permitir"
 
     @solo_permitidos.setter
     def solo_permitidos(self, valor: bool) -> None:
         self._exigir_parado()
-        self.guardar_preferencia("programas", "permitir" if valor else "bloquear")
+        modo = "permitir" if valor else "bloquear"
+        self._almacen.guardar_ajustes({MODO_PROGRAMAS: modo}, self._perfil)
 
     @property
     def _lista(self) -> str:
@@ -243,7 +302,7 @@ class Control:
 
     @property
     def programas(self) -> list[Programa]:
-        return self._almacen.programas(self._lista)
+        return self._almacen.programas(self._lista, self._perfil)
 
     @property
     def reglas(self) -> Reglas:
@@ -251,13 +310,15 @@ class Control:
 
     def poner_programa(self, programa: Programa) -> None:
         """Lo añade a la lista o cambia si se fuerza su cierre."""
-        self._exigir_parado()
         otros = [p for p in self.programas if p.exe != programa.exe]
-        self._almacen.guardar_programas(self._lista, [*otros, programa])
+        self._cambiar_programas([*otros, programa])
 
     def quitar_programa(self, exe: str) -> None:
+        self._cambiar_programas([p for p in self.programas if p.exe != exe])
+
+    def _cambiar_programas(self, programas: list[Programa]) -> None:
         self._exigir_parado()
-        self._almacen.guardar_programas(self._lista, [p for p in self.programas if p.exe != exe])
+        self._almacen.guardar_programas(self._lista, programas, self._perfil)
 
     def reglas_ahora(self) -> Reglas:
         """Las de esta sesión mientras se estudia. En el descanso no se cierra nada."""
@@ -332,7 +393,7 @@ class Control:
 
     def _exigir_parado(self) -> None:
         if self.en_marcha:
-            raise AccionNoPermitida("Las listas solo se cambian con el temporizador parado")
+            raise AccionNoPermitida("Esto solo se cambia con el temporizador parado")
 
     def _observar(self, ahora: Instante) -> None:
         if (sin_entrada := self._sin_entrada()) is not None:

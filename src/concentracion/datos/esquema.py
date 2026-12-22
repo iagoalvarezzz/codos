@@ -73,6 +73,45 @@ MIGRACIONES = [
         PRIMARY KEY (lista, exe)
     ) WITHOUT ROWID;
     """,
+    # Ajustes y listas propios de una asignatura. El perfil 0 es el general, el que ya había.
+    """
+    CREATE TABLE perfil (
+        asignatura_id INTEGER PRIMARY KEY REFERENCES asignatura(id)
+    );
+
+    ALTER TABLE ajuste RENAME TO ajuste_antes;
+    CREATE TABLE ajuste (
+        perfil INTEGER NOT NULL DEFAULT 0,
+        clave TEXT NOT NULL,
+        valor TEXT NOT NULL,
+        PRIMARY KEY (perfil, clave)
+    ) WITHOUT ROWID;
+    INSERT INTO ajuste (clave, valor)
+        SELECT clave, valor FROM ajuste_antes WHERE clave NOT GLOB 'atajo_*';
+    DROP TABLE ajuste_antes;
+
+    ALTER TABLE web RENAME TO web_antes;
+    CREATE TABLE web (
+        perfil INTEGER NOT NULL DEFAULT 0,
+        dominio TEXT NOT NULL,
+        PRIMARY KEY (perfil, dominio)
+    ) WITHOUT ROWID;
+    INSERT INTO web (dominio) SELECT dominio FROM web_antes;
+    DROP TABLE web_antes;
+
+    ALTER TABLE programa RENAME TO programa_antes;
+    CREATE TABLE programa (
+        perfil INTEGER NOT NULL DEFAULT 0,
+        lista TEXT NOT NULL CHECK (lista IN ('bloquear', 'permitir')),
+        exe TEXT NOT NULL,
+        nombre TEXT NOT NULL,
+        forzar INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (perfil, lista, exe)
+    ) WITHOUT ROWID;
+    INSERT INTO programa (lista, exe, nombre, forzar)
+        SELECT lista, exe, nombre, forzar FROM programa_antes;
+    DROP TABLE programa_antes;
+    """,
 ]
 
 

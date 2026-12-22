@@ -18,6 +18,7 @@ from .esquema import migrar
 
 EPOCA = datetime(1970, 1, 1, tzinfo=UTC)
 MICRO = timedelta(microseconds=1)
+GENERAL = 0
 
 
 class Resultado(StrEnum):
@@ -186,32 +187,92 @@ class Almacen:
         with self._con:
             self._con.execute("UPDATE nota SET vista = 1 WHERE id = ?", (nota_id,))
 
+    # Perfiles: los ajustes y las listas propios de una asignatura
+
+    def perfiles(self) -> list[str]:
+        """Las asignaturas en uso que tienen los suyos."""
+        filas = self._con.execute(
+            "SELECT a.nombre FROM perfil p JOIN asignatura a ON a.id = p.asignatura_id"
+            " WHERE NOT a.archivada ORDER BY a.clave"
+        )
+        return [fila[0] for fila in filas]
+
+    def perfil(self, asignatura: str) -> int:
+        """El de esa asignatura o, si no tiene, el general."""
+        fila = self._con.execute(
+            "SELECT p.asignatura_id FROM perfil p JOIN asignatura a ON a.id = p.asignatura_id"
+            " WHERE a.nombre = ?",
+            (asignatura,),
+        ).fetchone()
+        return fila[0] if fila else GENERAL
+
+    def crear_perfil(self, asignatura: str, claves: Iterable[str]) -> None:
+        """Una copia del general o, si ya tuvo uno, el mismo. `claves`: los ajustes que incluye."""
+        perfil = self.asignatura(asignatura).id
+        with self._con:
+            self._con.execute("INSERT INTO perfil (asignatura_id) VALUES (?)", (perfil,))
+            if any(
+                self._con.execute(f"SELECT 1 FROM {tabla} WHERE perfil = ?", (perfil,)).fetchone()
+                for tabla in ("ajuste", "web", "programa")
+            ):
+                return
+            self._con.executemany(
+                "INSERT INTO ajuste (perfil, clave, valor)"
+                " SELECT ?, clave, valor FROM ajuste WHERE perfil = ? AND clave = ?",
+                [(perfil, GENERAL, clave) for clave in claves],
+            )
+            self._con.execute(
+                "INSERT INTO web (perfil, dominio) SELECT ?, dominio FROM web WHERE perfil = ?",
+                (perfil, GENERAL),
+            )
+            self._con.execute(
+                "INSERT INTO programa (perfil, lista, exe, nombre, forzar)"
+                " SELECT ?, lista, exe, nombre, forzar FROM programa WHERE perfil = ?",
+                (perfil, GENERAL),
+            )
+
+    def quitar_perfil(self, perfil: int) -> None:
+        """Deja de usarse. Sus listas se quedan por si se vuelve a crear."""
+        if perfil == GENERAL:
+            raise ValueError("El perfil general no se puede quitar")
+        with self._con:
+            self._con.execute("DELETE FROM perfil WHERE asignatura_id = ?", (perfil,))
+
     # Webs
 
-    def webs(self) -> list[str]:
-        return [f[0] for f in self._con.execute("SELECT dominio FROM web ORDER BY dominio")]
+    def webs(self, perfil: int = GENERAL) -> list[str]:
+        filas = self._con.execute(
+            "SELECT dominio FROM web WHERE perfil = ? ORDER BY dominio", (perfil,)
+        )
+        return [fila[0] for fila in filas]
 
-    def guardar_webs(self, webs: Iterable[str]) -> None:
+    def guardar_webs(self, webs: Iterable[str], perfil: int = GENERAL) -> None:
         with self._con:
-            self._con.execute("DELETE FROM web")
-            self._con.executemany("INSERT INTO web (dominio) VALUES (?)", [(w,) for w in webs])
+            self._con.execute("DELETE FROM web WHERE perfil = ?", (perfil,))
+            self._con.executemany(
+                "INSERT INTO web (perfil, dominio) VALUES (?, ?)", [(perfil, w) for w in webs]
+            )
 
     # Programas
 
-    def programas(self, lista: str) -> list[Programa]:
+    def programas(self, lista: str, perfil: int = GENERAL) -> list[Programa]:
         filas = self._con.execute(
-            "SELECT exe, nombre, forzar FROM programa WHERE lista = ?"
+            "SELECT exe, nombre, forzar FROM programa WHERE perfil = ? AND lista = ?"
             " ORDER BY nombre COLLATE NOCASE",
-            (lista,),
+            (perfil, lista),
         )
         return [Programa(exe, nombre, bool(forzar)) for exe, nombre, forzar in filas]
 
-    def guardar_programas(self, lista: str, programas: Iterable[Programa]) -> None:
+    def guardar_programas(
+        self, lista: str, programas: Iterable[Programa], perfil: int = GENERAL
+    ) -> None:
         with self._con:
-            self._con.execute("DELETE FROM programa WHERE lista = ?", (lista,))
+            self._con.execute(
+                "DELETE FROM programa WHERE perfil = ? AND lista = ?", (perfil, lista)
+            )
             self._con.executemany(
-                "INSERT INTO programa (lista, exe, nombre, forzar) VALUES (?, ?, ?, ?)",
-                [(lista, p.exe, p.nombre, p.forzar) for p in programas],
+                "INSERT INTO programa (perfil, lista, exe, nombre, forzar) VALUES (?, ?, ?, ?, ?)",
+                [(perfil, lista, p.exe, p.nombre, p.forzar) for p in programas],
             )
 
     # Intentos
@@ -240,16 +301,18 @@ class Almacen:
 
     # Ajustes
 
-    def ajuste(self, clave: str) -> str | None:
-        fila = self._con.execute("SELECT valor FROM ajuste WHERE clave = ?", (clave,)).fetchone()
+    def ajuste(self, clave: str, perfil: int = GENERAL) -> str | None:
+        fila = self._con.execute(
+            "SELECT valor FROM ajuste WHERE perfil = ? AND clave = ?", (perfil, clave)
+        ).fetchone()
         return fila[0] if fila else None
 
-    def guardar_ajustes(self, ajustes: dict[str, str]) -> None:
+    def guardar_ajustes(self, ajustes: dict[str, str], perfil: int = GENERAL) -> None:
         with self._con:
             self._con.executemany(
-                "INSERT INTO ajuste (clave, valor) VALUES (?, ?)"
-                " ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor",
-                ajustes.items(),
+                "INSERT INTO ajuste (perfil, clave, valor) VALUES (?, ?, ?)"
+                " ON CONFLICT (perfil, clave) DO UPDATE SET valor = excluded.valor",
+                [(perfil, clave, valor) for clave, valor in ajustes.items()],
             )
 
     # Interno
