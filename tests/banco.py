@@ -121,6 +121,9 @@ class Banco:
         self.sistema = SistemaFalso()
         self.reloj = RelojSimulado(datetime(2027, 1, 13, 12, 0, tzinfo=UTC))
         self.almacen = Almacen(ruta)
+        # Sin esperar al disco en cada guardado, que solo importa si se va la luz. En Windows
+        # las pruebas de varias semanas guardan miles de veces y pasarían del límite.
+        self.almacen._con.execute("PRAGMA synchronous = OFF")
         self.control = Control(self.almacen, self.reloj, lambda: self.sistema.quieto)
         self.edge = EdgeFalso(self.reloj.ahora)
         interrumpidas = self.almacen.cerrar_interrumpidas()
