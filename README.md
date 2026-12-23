@@ -8,6 +8,8 @@ Aplicación de Windows para estudiar en bloques. Tú decides cuándo empieza el 
   <img src="docs/diario.png" width="260" alt="Diario de la semana con una barra por día">
 </p>
 
+**[Descargar la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest)**
+
 Las capturas llevan datos de ejemplo.
 
 Estado: las cuatro fases de la especificación están construidas. Reparte bloques y descansos, deja retrasar el descanso, bloquea en Edge las webs que elijas, cierra los programas que te distraen y guarda lo estudiado por asignatura.
@@ -78,7 +80,7 @@ Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. 
 
 ## Probarla
 
-1. En GitHub, abre **Actions**, entra en la última ejecución con marca verde y descarga `Concentracion-windows`.
+1. Entra en [la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest) y descarga `Concentracion-windows.zip`.
 2. Descomprime el zip entero y abre `Concentracion.exe`. No necesita Python.
 3. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
 

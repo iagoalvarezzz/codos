@@ -39,3 +39,28 @@ jobs:
           path: captura.png
           if-no-files-found: ignore
           retention-days: 7
+
+  # Deja el programa en la portada del repositorio, una vez por versión.
+  publicar:
+    needs: pruebas
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          version="v$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "$version ya está publicada"
+            exit 0
+          fi
+          gh run download "$GITHUB_RUN_ID" --name Concentracion-windows --dir Concentracion
+          test -f Concentracion/Concentracion.exe
+          zip -qr Concentracion-windows.zip Concentracion
+          gh release create "$version" Concentracion-windows.zip --target "$GITHUB_SHA" --title "Concentración ${version#v}" --notes "Descarga **Concentracion-windows.zip**, descomprímelo entero y abre **Concentracion.exe**. Si ya la usabas, ciérrala antes: tus datos se conservan."
