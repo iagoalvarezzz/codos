@@ -1,10 +1,10 @@
 """Interfaz con el sistema operativo. Esta versión no hace nada."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from datetime import timedelta
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QStandardPaths, Signal
+from PySide6.QtCore import QObject, QPoint, QStandardPaths, Signal
 
 from ..dominio.programas import Programa
 
@@ -35,6 +35,13 @@ class Sistema(QObject):
 
     def activar_ventana(self, ventana: int) -> None:
         """Devuelve el foco a la ventana que lo tenía."""
+
+    def tapada(self, ventana: int, puntos: Iterable[QPoint]) -> bool:
+        """Si otro programa está por encima de la ventana en alguno de esos puntos.
+
+        Los puntos son píxeles de pantalla, contados desde la esquina del contenido.
+        """
+        return False
 
     def programas_abiertos(self, sin_ventana: Collection[str] = ()) -> list[Programa]:
         """Los que tienen ventana y, de `sin_ventana`, también los que siguen escondidos.

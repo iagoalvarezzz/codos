@@ -4,11 +4,16 @@ import pytest
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QFont, QFontMetricsF, QPainterPath
 
-from concentracion.ui.estilo import AMARILLO, hoja, texto, titular
+from concentracion.ui.estilo import AMARILLO, cargar_fuentes, hoja, texto, titular
 from concentracion.ui.mini import Mini
 from concentracion.ui.piezas import Cifra, CifraEscrita
 
 TIEMPOS = ("Libre", "5 min", "47 min", "3 h", "4 h", "4 h 47 min", "00:38", "59:59", "1:04:00")
+
+
+@pytest.fixture(autouse=True)
+def fuentes(qapp):
+    cargar_fuentes()
 
 
 def tinta(imagen, alto) -> QRect:

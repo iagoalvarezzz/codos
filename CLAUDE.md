@@ -21,4 +21,5 @@ pytest -v
 - Nada se borra al recortar: el tiempo pasa a un tramo `descartado` que recuerda su tipo original.
 - Cada ejecución fallida en GitHub Actions le manda un correo al dueño del repositorio. Sube solo lo que ya pasa en local. Para probar algo que solo se ve en Windows, usa una rama temporal con `continue-on-error: true` en el trabajo: así la ejecución no cuenta como fallida. Lee el resultado en el registro, porque la marca saldrá verde igualmente.
 - La interfaz es lo más sencilla posible: antes de añadir un botón o un ajuste, mira si puede salir de lo que ya hay. No hay atajos de teclado.
+- El texto se dibuja con `titular` o `texto`, de `ui/estilo.py`. Windows no dibuja las letras como Linux: si cambias tipografías o tamaños, míralo en capturas hechas con Windows al 100, 125 y 150 %.
 - Una fase cada vez. Cada paso acaba con las pruebas en verde y la lista de lo que hay que comprobar a mano en Windows.
