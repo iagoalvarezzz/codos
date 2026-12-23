@@ -4,43 +4,22 @@ on:
 permissions:
   contents: read
 jobs:
-  pruebas:
-    runs-on: ubuntu-latest
+  diagnostico:
+    runs-on: windows-latest
     continue-on-error: true
-    steps:
-      - run: mkdir -p dist/Concentracion/_internal && echo a > dist/Concentracion/Concentracion.exe && echo b > dist/Concentracion/_internal/b
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Concentracion-windows
-          path: dist/Concentracion
-          retention-days: 1
-
-  # Deja el programa en la portada del repositorio, una vez por versión.
-  publicar:
-    needs: pruebas
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: write
+    timeout-minutes: 12
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+      QT_QPA_PLATFORM: windows
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -q -e ".[dev]"
       - run: |
-          version="ensayo-v$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)"
-          if gh release view "$version" >/dev/null 2>&1; then
-            echo "$version ya está publicada"
-            exit 0
-          fi
-          gh run download "$GITHUB_RUN_ID" --name Concentracion-windows --dir Concentracion
-          test -f Concentracion/Concentracion.exe
-          zip -qr Concentracion-windows.zip Concentracion
-          gh release create "$version" --draft Concentracion-windows.zip --target "$GITHUB_SHA" --title "Concentración ${version#v}" --notes "Descarga **Concentracion-windows.zip**, descomprímelo entero y abre **Concentracion.exe**. Si ya la usabas, ciérrala antes: tus datos se conservan."
-          unzip -l Concentracion-windows.zip
-          gh release list
-          gh release view "$version" --json name,isDraft,assets,targetCommitish
-          gh release delete "$version" --yes
-          gh release list
+          $env:QT_SCALE_FACTOR = "1"; python letras.py e100
+          $env:QT_SCALE_FACTOR = "1.25"; python letras.py e125
+          $env:QT_SCALE_FACTOR = "1.5"; python letras.py e150
+          exit 0
