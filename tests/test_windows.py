@@ -28,6 +28,8 @@ from concentracion.ui.ventana import Ventana
 TECLA_ARRIBA = 0x0002
 RATON_BAJA, RATON_SUBE = 0x0002, 0x0004
 SWP_SHOWWINDOW = 0x0040
+WM_CLOSE = 0x0010
+PRUEBA = "Programa de prueba"
 
 
 @pytest.fixture
@@ -97,20 +99,28 @@ def test_conectar_edge(sistema, tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def otro_programa(tmp_path):
-    """Otro proceso con su ventana. Devuelve cómo ponerla delante en un sitio."""
+def otro_programa(qtbot, tmp_path):
+    """Pone otro programa delante en un sitio. La primera vez lo abre."""
     pythonw = Path(sys.base_prefix) / "pythonw.exe"
     programa = Path(__file__).with_name("programa_de_prueba.py")
-    proceso = subprocess.Popen([pythonw, programa, tmp_path / "registro.txt", "pregunta"])
+    abiertos = []
 
     def poner(x, y, ancho, alto):
-        ventana = user32.FindWindowW(None, "Programa de prueba")
-        user32.SetForegroundWindow(ventana)
-        user32.SetWindowPos(ventana, None, x, y, ancho, alto, SWP_SHOWWINDOW)
+        if not abiertos:
+            orden = [pythonw, programa, tmp_path / "registro.txt", "pregunta"]
+            abiertos.append(subprocess.Popen(orden))
+            qtbot.waitUntil(lambda: ventana_de(PRUEBA), timeout=20_000)
+        user32.SetForegroundWindow(ventana_de(PRUEBA))
+        user32.SetWindowPos(ventana_de(PRUEBA), None, x, y, ancho, alto, SWP_SHOWWINDOW)
 
     yield poner
-    proceso.kill()
-    proceso.wait()
+    for proceso in abiertos:
+        proceso.kill()
+        proceso.wait()
+
+
+def ventana_de(titulo):
+    return user32.FindWindowW(None, titulo)
 
 
 def test_el_mini_sale_detras_de_otro_programa(banco, sistema, qtbot, otro_programa):
@@ -125,17 +135,16 @@ def test_el_mini_sale_detras_de_otro_programa(banco, sistema, qtbot, otro_progra
     qtbot.wait(600)
     assert not v.mini.isVisible()
 
-    qtbot.waitUntil(lambda: user32.FindWindowW(None, "Programa de prueba"), timeout=20_000)
     otro_programa(0, 0, 700, 740)
     qtbot.waitUntil(v.mini.isVisible)
     assert v.isVisible() and not v.isMinimized() and not v.isActiveWindow()
     # También con un cuadro abierto en el otro programa, que deja su ventana desactivada.
-    otra = user32.FindWindowW(None, "Programa de prueba")
-    user32.PostMessageW(otra, 0x0010, 0, 0)
-    qtbot.waitUntil(lambda: user32.FindWindowW(None, "Sin guardar"))
+    user32.PostMessageW(ventana_de(PRUEBA), WM_CLOSE, 0, 0)
+    qtbot.waitUntil(lambda: ventana_de("Sin guardar"))
     qtbot.wait(600)
     assert v.mini.isVisible()
-    user32.PostMessageW(user32.FindWindowW(None, "Sin guardar"), 0x0010, 0, 0)
+    user32.PostMessageW(ventana_de("Sin guardar"), WM_CLOSE, 0, 0)
+    qtbot.waitUntil(lambda: not ventana_de("Sin guardar"))
 
     otro_programa(560, 0, 400, 700)
     qtbot.waitUntil(lambda: not v.mini.isVisible())

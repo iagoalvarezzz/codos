@@ -64,7 +64,7 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 5. **CSV.** En **Diario**, **Exportar**, guárdalo y ábrelo con Excel. Deben salir tres columnas, y las sumas deben coincidir. Vuelve a exportar sin cerrar Excel: debe decirte que no ha podido.
 6. **Descanso.** Aparece la invitación a levantarte y cambia en el siguiente.
 
-## 6. Correcciones de la 0.4.1
+## 6. Correcciones después de probarla
 
 **Letras cortadas.** Había dos causas, vistas en capturas hechas con Windows:
 
@@ -72,6 +72,8 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 - Los recuadros de las cifras grandes eran demasiado justos: recortaban el punto de la «i» en «Libre» y «5 min», y el borde izquierdo de cifras como «4» y «5». `tests/test_letras.py` comprueba que salen enteras.
 
 **Mini contador.** El signo − lo reduce a un punto con el color del momento: negro al estudiar y amarillo en el descanso. No se esconde del todo porque Windows suele guardar los iconos junto al reloj en un desplegable y costaría recuperarlo.
+
+**Mini contador detrás de otro programa (0.4.2).** Solo salía al minimizar o cerrar la ventana. Ahora sale también si cambias a otro programa con Alt+Tab o abres uno encima. La aplicación mira cinco puntos de la zona donde está el tiempo y basta con que otro programa tape uno. Si el otro programa queda al lado y el tiempo se sigue viendo, no sale.
 
 ## 7. Qué queda
 

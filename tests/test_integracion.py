@@ -131,8 +131,8 @@ def test_el_mini_sale_al_quedar_la_ventana_detras_de_otra(con_bandeja, qtbot):
     assert not v.mini.isVisible()  # sin sesión no hay nada que enseñar
 
     v.abrir()
-    banco.empezar("Física")
     qtbot.waitUntil(v.isActiveWindow)
+    banco.empezar("Física")
     banco.pasar(segundo)
     assert not v.mini.isVisible()
     otra.activateWindow()

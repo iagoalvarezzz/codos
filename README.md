@@ -22,7 +22,7 @@ Estado: las cuatro fases de la especificación están construidas. Reparte bloqu
 4. Al terminar puedes quitar minutos del final si te despistaste.
 5. En **Diario**, las flechas pasan de una semana a otra y al tocar una barra se ve ese día. **Exportar** guarda todo en un archivo CSV para Excel. Si pones un objetivo semanal en **Ajustes**, ahí ves cuánto te falta.
 
-Si cierras la ventana con una sesión en marcha, sigue contando: queda un mini contador en pantalla y un icono junto al reloj. El signo − del mini contador lo reduce a un punto, y al pulsar el punto vuelve. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**. En **Ajustes**, **Más ajustes**, puedes hacer que se abra con Windows, ya escondida en ese icono.
+Con una sesión en marcha, si cierras la ventana, la minimizas o pones otro programa delante, sigue contando y sale un mini contador en pantalla. Púlsalo para volver. Su signo − lo reduce a un punto, y al pulsar el punto se despliega. También queda un icono junto al reloj. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**. En **Ajustes**, **Más ajustes**, puedes hacer que se abra con Windows, ya escondida en ese icono.
 
 Si pasas 30 minutos o más sin tocar el teclado ni el ratón, al terminar te ofrece quitar ese rato. No quita nada por su cuenta. Solo mira cuánto hace de la última pulsación o movimiento, no qué teclas pulsas.
 
