@@ -227,12 +227,15 @@ class Ventana(QMainWindow):
         self.menu.addAction("Salir", self._pedir_salir)
 
     def _crear_mini(self) -> None:
-        self.mini = Mini(self.menu)
+        self.mini = Mini(self.menu, self.control.preferencia("mini_punto") == "1")
         x, _, y = self.control.preferencia("mini_sitio").partition(",")
         self.mini.colocar(QPoint(int(x), int(y)) if y else None)
         self.mini.abrir.connect(self.abrir)
         self.mini.movido.connect(
             lambda p: self.control.guardar_preferencia("mini_sitio", f"{p.x()},{p.y()}")
+        )
+        self.mini.minimizado.connect(
+            lambda si: self.control.guardar_preferencia("mini_punto", "1" if si else "0")
         )
 
     def _alternar_mini(self, activo: bool) -> None:
