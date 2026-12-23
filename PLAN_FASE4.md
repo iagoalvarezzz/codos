@@ -53,6 +53,8 @@ El CSV se calcula desde los tramos, igual que el diario. Redondea a la centésim
 
 `test_actualizar_desde_la_fase_3_conserva_los_datos` comprueba la actualización de los datos.
 
+La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que la aplicación hubiera cerrado nada. Miraba si los servicios (`svchost.exe`) seguían vivos, y Windows los termina cuando no los necesita: en 75 segundos sin tocar nada desaparecieron dos (hecho). Ahora apunta las llamadas que cierran algo y exige que no haya ninguna.
+
 ## 5. Qué comprobarás a mano
 
 1. **Actualizar.** Abre la versión nueva: deben seguir tus asignaturas, tu diario y tus listas.
