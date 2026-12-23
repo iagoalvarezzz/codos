@@ -238,6 +238,23 @@ class Ventana(QMainWindow):
             lambda si: self.control.guardar_preferencia("mini_punto", "1" if si else "0")
         )
 
+    def _reloj_a_la_vista(self) -> bool:
+        if self.isMinimized() or not self.isVisible():
+            return False
+        if self.isActiveWindow() or QApplication.activeModalWidget():
+            return True
+        # Detrás de otro programa: basta con que tape una parte del tiempo.
+        contador = self.marcha.contador
+        esquina, escala = contador.mapTo(self, QPoint()), self.devicePixelRatioF()
+        puntos = [
+            QPoint(
+                round((esquina.x() + contador.width() * x) * escala),
+                round((esquina.y() + contador.height() * y) * escala),
+            )
+            for x, y in ((0.5, 0.5), (0.1, 0.2), (0.9, 0.2), (0.1, 0.8), (0.9, 0.8))
+        ]
+        return not self.sistema.tapada(int(self.winId()), puntos)
+
     def _alternar_mini(self, activo: bool) -> None:
         self.control.guardar_preferencia("mini", "1" if activo else "0")
         self._sincronizar()
@@ -262,8 +279,8 @@ class Ventana(QMainWindow):
         self.bandeja.setToolTip(resumen if estudiando else "Concentración")
 
         self.mini.poner(marcha.rotulo, tiempo, negro)
-        tapada = self.isMinimized() or not self.isVisible()
-        self.mini.setVisible(estudiando and tapada and self.accion_mini.isChecked())
+        hace_falta = estudiando and self.accion_mini.isChecked() and not self._reloj_a_la_vista()
+        self.mini.setVisible(hace_falta)
 
         if estado is Estado.EXTRA:
             ahora = self.control.ahora()
@@ -373,5 +390,5 @@ class Ventana(QMainWindow):
 
     def changeEvent(self, evento: QEvent) -> None:
         super().changeEvent(evento)
-        if evento.type() == QEvent.Type.WindowStateChange:
+        if evento.type() in (QEvent.Type.WindowStateChange, QEvent.Type.ActivationChange):
             self._sincronizar()

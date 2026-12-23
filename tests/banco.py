@@ -25,6 +25,8 @@ class SistemaFalso(Sistema):
         self.despierto = False
         self.arranque = False
         self.activada = None
+        self.encima = False  # hay otro programa delante de la ventana
+        self.mirados = []
         self.edge_preparado = 0
         # Programas abiertos y qué hacen al pedirles el cierre: "cierra", "pregunta",
         # "se esconde", "no se deja" o "ni a la fuerza". Los escondidos siguen sin ventana.
@@ -37,6 +39,10 @@ class SistemaFalso(Sistema):
     def abrir_programa(self, nombre, al_cerrar="cierra"):
         self.escondidos.pop(nombre, None)
         self.programas[nombre] = al_cerrar
+
+    def tapada(self, ventana, puntos):
+        self.mirados = list(puntos)
+        return self.encima
 
     def programas_abiertos(self, sin_ventana=()):
         exes = {n: f"{n.lower()}.exe" for n in [*self.programas, *self.escondidos]}

@@ -7,11 +7,12 @@ Python cada movimiento de ratón de las ventanas visibles.
 import ctypes
 import sys
 import winreg
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from ctypes import wintypes
 from datetime import timedelta
 from pathlib import Path
 
+from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QWidget
 
 from ..dominio.programas import Programa
@@ -29,6 +30,7 @@ ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
 
 ASFW_ANY = 0xFFFFFFFF
+GA_ROOT = 2
 
 TITULO = "Concentracion.Receptor"
 CLAVE_ARRANQUE = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -45,6 +47,9 @@ declarar(kernel32.GetTickCount, wintypes.DWORD)
 declarar(kernel32.SetThreadExecutionState, wintypes.DWORD, wintypes.DWORD)
 declarar(user32.GetForegroundWindow, wintypes.HWND)
 declarar(user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
+declarar(user32.WindowFromPoint, wintypes.HWND, wintypes.POINT)
+declarar(user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT)
+declarar(user32.ClientToScreen, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.POINT))
 declarar(user32.FindWindowW, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR)
 declarar(user32.AllowSetForegroundWindow, wintypes.BOOL, wintypes.DWORD)
 
@@ -108,6 +113,16 @@ class SistemaWindows(Sistema):
     def activar_ventana(self, ventana: int) -> None:
         if ventana:
             user32.SetForegroundWindow(ventana)
+
+    def tapada(self, ventana: int, puntos: Iterable[QPoint]) -> bool:
+        for punto in puntos:
+            sitio = wintypes.POINT(punto.x(), punto.y())
+            user32.ClientToScreen(ventana, ctypes.byref(sitio))
+            encima = user32.GetAncestor(user32.WindowFromPoint(sitio), GA_ROOT)
+            # Las nuestras no cuentan: el mini contador se taparía a sí mismo y parpadearía.
+            if not encima or QWidget.find(encima) is None:
+                return True
+        return False
 
     # Programas
 

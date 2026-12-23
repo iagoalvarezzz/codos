@@ -1,4 +1,4 @@
-"""Mini contador: el tiempo a la vista cuando la ventana está minimizada u oculta."""
+"""Mini contador: el tiempo a la vista cuando la ventana no lo está."""
 
 from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QGuiApplication, QPainter, QPen

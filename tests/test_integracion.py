@@ -3,8 +3,8 @@
 from datetime import timedelta
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtWidgets import QApplication, QWidget
 
 from ayudas import m
 from banco import Banco, SistemaFalso
@@ -116,6 +116,45 @@ def test_arrastrar_el_mini_recuerda_el_sitio_y_no_abre(con_bandeja, qtbot):
     # Si ese monitor ya no está, vuelve a la pantalla principal.
     otra.mini.colocar(QPoint(90_000, 90_000))
     assert QApplication.primaryScreen().geometry().contains(otra.mini.geometry())
+
+
+def test_el_mini_sale_al_quedar_la_ventana_detras_de_otra(con_bandeja, qtbot):
+    banco, v = con_bandeja, con_bandeja.ventana
+    segundo = timedelta(seconds=1)
+    otra = QWidget()
+    qtbot.addWidget(otra)
+    otra.show()
+    otra.activateWindow()
+    qtbot.waitUntil(lambda: not v.isActiveWindow())
+    banco.sistema.encima = True
+    v.volver()
+    assert not v.mini.isVisible()  # sin sesión no hay nada que enseñar
+
+    v.abrir()
+    qtbot.waitUntil(v.isActiveWindow)
+    banco.empezar("Física")
+    banco.pasar(segundo)
+    assert not v.mini.isVisible()
+    otra.activateWindow()
+    qtbot.waitUntil(lambda: not v.isActiveWindow())
+    banco.pasar(segundo)
+    assert v.mini.isVisible() and v.isVisible()
+    # Lo que se mira es el sitio del tiempo.
+    contador = v.marcha.contador
+    zona = QRect(contador.mapTo(v, QPoint()), contador.size())
+    assert len(banco.sistema.mirados) == 5
+    assert all(zona.contains(punto) for punto in banco.sistema.mirados)
+
+    # Al lado, con el tiempo a la vista, sobra.
+    banco.sistema.encima = False
+    banco.pasar(segundo)
+    assert not v.mini.isVisible()
+    banco.sistema.encima = True
+    banco.pasar(segundo)
+    assert v.mini.isVisible()
+    qtbot.mouseClick(v.mini, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(v.isActiveWindow)
+    assert not v.mini.isVisible()  # en el acto, sin esperar al siguiente segundo
 
 
 def test_el_mini_se_minimiza_a_un_punto_y_vuelve(con_bandeja, qtbot):
