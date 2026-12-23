@@ -15,11 +15,19 @@ def cargar_fuentes() -> None:
             raise RuntimeError(f"No se pudo cargar la tipografía {archivo}")
 
 
+def _fuente(familia: str, peso: QFont.Weight, px: int) -> QFont:
+    fuente = QFont(familia)
+    fuente.setWeight(peso)
+    fuente.setPixelSize(px)
+    # Sin esto, Windows encaja cada letra en píxeles enteros: con la pantalla al 125 o al
+    # 150 % las curvas salen cortadas por arriba y por abajo, y al 100 % mal espaciadas.
+    fuente.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+    return fuente
+
+
 def titular(px: int, espaciado: float = 96) -> QFont:
     """Unbounded Black: cifras, títulos y botones."""
-    fuente = QFont("Unbounded")
-    fuente.setWeight(QFont.Weight.Black)
-    fuente.setPixelSize(px)
+    fuente = _fuente("Unbounded", QFont.Weight.Black, px)
     fuente.setLetterSpacing(QFont.SpacingType.PercentageSpacing, espaciado)
     # Cifras del mismo ancho, para que el contador no baile cada segundo.
     fuente.setFeature(QFont.Tag("tnum"), 1)
@@ -28,10 +36,7 @@ def titular(px: int, espaciado: float = 96) -> QFont:
 
 def texto(px: int = 15) -> QFont:
     """Inter Medium: explicaciones."""
-    fuente = QFont("Inter")
-    fuente.setWeight(QFont.Weight.Medium)
-    fuente.setPixelSize(px)
-    return fuente
+    return _fuente("Inter", QFont.Weight.Medium, px)
 
 
 def mezcla(fondo: str, tinta: str, parte: float) -> str:

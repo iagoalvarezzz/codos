@@ -10,6 +10,7 @@ from ayudas import m
 from banco import Banco, SistemaFalso
 from concentracion.dominio.motor import Estado
 from concentracion.dominio.tramos import TipoTramo, total_estudio
+from concentracion.ui.mini import ENTERO, PUNTO
 from concentracion.ui.ventana import Ventana
 
 
@@ -115,6 +116,52 @@ def test_arrastrar_el_mini_recuerda_el_sitio_y_no_abre(con_bandeja, qtbot):
     # Si ese monitor ya no está, vuelve a la pantalla principal.
     otra.mini.colocar(QPoint(90_000, 90_000))
     assert QApplication.primaryScreen().geometry().contains(otra.mini.geometry())
+
+
+def test_el_mini_se_minimiza_a_un_punto_y_vuelve(con_bandeja, qtbot):
+    banco, v = con_bandeja, con_bandeja.ventana
+    banco.empezar("Física")
+    v.close()
+    izquierdo = Qt.MouseButton.LeftButton
+    v.mini.move(200, 100)
+    qtbot.mouseClick(v.mini, izquierdo, pos=QPoint(129, 16))
+    assert v.mini.isVisible() and not v.isVisible()
+    assert v.mini.size() == PUNTO
+    # Queda donde estaba el signo, así que otro clic en el mismo sitio lo devuelve.
+    assert v.mini.geometry().contains(QPoint(200 + 129, 100 + 16))
+    banco.pasar(m(5))
+    assert v.mini.isVisible() and v.mini.size() == PUNTO
+    assert v.mini.toolTip() == "Bloque 1, 20:00"
+    qtbot.mouseClick(v.mini, izquierdo)
+    assert not v.isVisible()
+    assert (v.mini.size(), v.mini.pos()) == (ENTERO, QPoint(200, 100))
+    assert v.mini.toolTip() == ""
+    qtbot.mouseClick(v.mini, izquierdo)
+    assert v.isVisible()
+
+
+def test_el_punto_se_arrastra_y_se_recuerda(con_bandeja, qtbot):
+    banco, v = con_bandeja, con_bandeja.ventana
+    banco.empezar()
+    v.close()
+    izquierdo = Qt.MouseButton.LeftButton
+    v.mini.move(200, 100)
+    qtbot.mouseClick(v.mini, izquierdo, pos=QPoint(129, 16))
+    # Hasta el borde izquierdo: ahí el contador entero no cabría.
+    qtbot.mousePress(v.mini, izquierdo, pos=QPoint(10, 10))
+    qtbot.mouseMove(v.mini, QPoint(10 - v.mini.x(), 60))
+    qtbot.mouseRelease(v.mini, izquierdo, pos=QPoint(10, 10))
+    assert v.mini.pos() == QPoint(0, 150)
+    banco.soltar()
+    otra = Ventana(banco.control, sistema=SistemaFalso())
+    qtbot.addWidget(otra)
+    assert (otra.mini.size(), otra.mini.pos()) == (PUNTO, QPoint(0, 150))
+    otra.mini.colocar(QPoint(90_000, 90_000))
+    assert QApplication.primaryScreen().geometry().contains(otra.mini.geometry())
+    otra.mini.colocar(QPoint(0 - 118, 150))
+    qtbot.mouseClick(otra.mini, izquierdo)
+    assert (otra.mini.size(), otra.mini.pos()) == (ENTERO, QPoint(0, 150))
+    assert banco.control.preferencia("mini_punto") == "0"
 
 
 def test_el_mini_se_puede_quitar(con_bandeja):

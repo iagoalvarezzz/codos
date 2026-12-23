@@ -124,7 +124,7 @@ Cada paso termina con las pruebas en verde y su salida a la vista.
 Comportamiento decidido al construir el paso 4:
 
 - **Cerrar la ventana** con una sesión en marcha la deja contando en la bandeja. Sin sesión, sale del programa.
-- **El mini contador** aparece solo cuando la ventana está minimizada u oculta. Se arrastra, recuerda su sitio y se quita desde el menú del botón derecho.
+- **El mini contador** aparece solo cuando la ventana está minimizada u oculta. Se arrastra, recuerda su sitio y se quita desde el menú del botón derecho. Desde la 0.4.1, el signo − lo reduce a un punto y la aplicación lo recuerda.
 - **Impedir la suspensión** se aplica en bloque, descanso y tiempo extra. A las 2 horas de tiempo extra se deja de impedir, porque parece un olvido; si el PC se suspende, la sesión se pausa.
 - **Las notas** salen en el descanso y en el cierre, y siguen pendientes hasta marcarlas como hechas, aunque cambies de sesión.
 

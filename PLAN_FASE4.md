@@ -64,6 +64,15 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 5. **CSV.** En **Diario**, **Exportar**, guárdalo y ábrelo con Excel. Deben salir tres columnas, y las sumas deben coincidir. Vuelve a exportar sin cerrar Excel: debe decirte que no ha podido.
 6. **Descanso.** Aparece la invitación a levantarte y cambia en el siguiente.
 
-## 6. Qué queda
+## 6. Correcciones de la 0.4.1
+
+**Letras cortadas.** Había dos causas, vistas en capturas hechas con Windows:
+
+- Windows encajaba cada letra en píxeles enteros. Con la pantalla al 125 o al 150 %, las curvas pequeñas salían planas por arriba y por abajo; al 100 %, las letras quedaban mal espaciadas. Ahora `estilo.py` pide que no lo haga. En Linux no se nota, así que hay que mirarlo en Windows.
+- Los recuadros de las cifras grandes eran demasiado justos: recortaban el punto de la «i» en «Libre» y «5 min», y el borde izquierdo de cifras como «4» y «5». `tests/test_letras.py` comprueba que salen enteras.
+
+**Mini contador.** El signo − lo reduce a un punto con el color del momento: negro al estudiar y amarillo en el descanso. No se esconde del todo porque Windows suele guardar los iconos junto al reloj en un desplegable y costaría recuperarlo.
+
+## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

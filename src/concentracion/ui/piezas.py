@@ -1,8 +1,9 @@
 """Piezas que comparten las pantallas."""
 
+import math
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -134,8 +135,9 @@ class Cifra(QLabel):
         super().__init__(contenido)
         self._maximo = maximo
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        # 0,85 es lo que sube el punto de la «i», lo más alto que se escribe aquí.
-        self.setFixedHeight(round(maximo * 0.87))
+        # Lo más alto que se escribe aquí es el punto de la «i», que sube 0,85; las cifras
+        # redondas bajan 0,02 de la línea. Lo que sobra evita que el borde las corte.
+        self.setFixedHeight(round(maximo * 0.9))
         self.setMinimumWidth(1)
 
     def paintEvent(self, _evento) -> None:
@@ -145,8 +147,10 @@ class Cifra(QLabel):
         pintor.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         pintor.setFont(titular(px, 100))
         pintor.setPen(self.palette().color(self.foregroundRole()))
-        # Unbounded deja un margen a la izquierda del primer trazo; se compensa.
-        pintor.drawText(round(-px * 0.03), round(self.height() - self._maximo * 0.02), self.text())
+        # Unbounded deja un margen a la izquierda del primer trazo. Se compensa solo lo que
+        # admite el «3», que es el que menos tiene: con más, se cortaría.
+        base = self.height() - math.ceil(self._maximo * 0.03)
+        pintor.drawText(QPointF(-px * 0.01, base), self.text())
 
 
 class CifraEscrita(QLineEdit):
@@ -157,9 +161,10 @@ class CifraEscrita(QLineEdit):
         self._maximo = maximo
         self.setProperty("cifra", True)
         self.setMaxLength(14)
-        self.setFixedHeight(round(maximo * 1.08))
+        # Con menos alto se corta el punto de la «i» de «Libre» y «5 min».
+        self.setFixedHeight(round(maximo * 1.15))
         self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
-        self.setTextMargins(-5, 0, 0, 0)  # alinea el trazo con los rótulos
+        self.setTextMargins(-3, 0, 0, 0)  # alinea el trazo con los rótulos sin cortarlo
         self.textChanged.connect(self._encajar)
 
     def resizeEvent(self, evento) -> None:
