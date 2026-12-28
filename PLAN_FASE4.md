@@ -83,6 +83,8 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Bloqueo al acabar el descanso (0.7.1).** Las webs y los programas vuelven a bloquearse en cuanto acaba el descanso o se pulsa **Volver ya**, sin esperar a **Seguir**. Antes bastaba con no pulsarlo para alargar el descanso. Cambia lo que decían D4 de la fase 2 y D10 de la fase 3 para el rato entre bloques.
 
+**Línea corta.** El repositorio pasa a llamarse `codos` y publica `docs/` con GitHub Pages. `docs/index.html` es a la vez la portada y un guion de PowerShell que ejecuta `instalar.ps1`, así que la línea queda en `irm https://iagoalvarezzz.github.io/codos | iex`. Al terminar distingue tres casos: instalado, actualizado (de qué versión a cuál) y ya al día. Los distingue por la versión que el instalador deja apuntada en Windows, mirada antes y después.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

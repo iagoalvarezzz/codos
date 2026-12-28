@@ -61,9 +61,31 @@ def conectada() -> bool:
     return bool(manifiesto) and json.loads(Path(manifiesto).read_bytes())["path"] == str(programa)
 
 
+# La línea de PowerShell, con la descarga servida desde aquí.
+servir = partial(SimpleHTTPRequestHandler, directory=instalador.parent)
+servidor = ThreadingHTTPServer(("127.0.0.1", 0), servir)
+threading.Thread(target=servidor.serve_forever, daemon=True).start()
+guion = Path("instalar.ps1").read_text("utf-8")
+github = "https://github.com/iagoalvarezzz/codos/releases/latest/download"
+assert guion.count(github) == 1
+copia = Path(os.environ["TEMP"], "instalar_prueba.ps1")
+copia.write_text(guion.replace(github, f"http://127.0.0.1:{servidor.server_port}"), "utf-8-sig")
+
+
+def linea() -> str:
+    """Lo último que dice al terminar."""
+    utf8 = "[Console]::OutputEncoding = [Text.Encoding]::UTF8"
+    orden = f"{utf8}; Get-Content -Raw -Encoding UTF8 '{copia}' | iex"
+    salida = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", orden], stdout=subprocess.PIPE, timeout=120
+    ).stdout
+    return salida.decode("utf-8").splitlines()[-1]
+
+
 # De cero. `comprobar.ps1` ha dejado la conexión con Edge activada.
 assert datos.exists() and not carpeta.exists()
-assert instalar() == 0
+dice = linea()
+assert f"Codos {version()} está instalado" in dice, dice
 assert programa.exists() and acceso.exists() and valor(FICHA, "DisplayVersion") == version()
 esperar(conectada, "Codos abierto y conectado con Edge desde su sitio")
 print("Instala y arranca Codos")
@@ -83,23 +105,17 @@ assert len(abiertos()) == 1 and not abiertos() & antes
 assert str(programa) in valor(CLAVE_ARRANQUE, NOMBRE_ARRANQUE)
 print("Actualiza con Codos abierto")
 
-# La línea de PowerShell, con la descarga servida desde aquí.
-servir = partial(SimpleHTTPRequestHandler, directory=instalador.parent)
-servidor = ThreadingHTTPServer(("127.0.0.1", 0), servir)
-threading.Thread(target=servidor.serve_forever, daemon=True).start()
-guion = Path("instalar.ps1").read_text("utf-8")
-github = "https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest/download"
-assert guion.count(github) == 1
-copia = Path(os.environ["TEMP"], "instalar_prueba.ps1")
-copia.write_text(guion.replace(github, f"http://127.0.0.1:{servidor.server_port}"), "utf-8-sig")
+# La línea de PowerShell lo pone al día y dice qué ha hecho.
+with winreg.CreateKey(winreg.HKEY_CURRENT_USER, FICHA) as clave:
+    winreg.SetValueEx(clave, "DisplayVersion", 0, winreg.REG_SZ, "0.0.1")
 antes = abiertos()
-orden = f"Get-Content -Raw -Encoding UTF8 '{copia}' | iex"
-salida = subprocess.run(
-    ["powershell", "-NoProfile", "-Command", orden], stdout=subprocess.PIPE, timeout=120
-).stdout.decode("cp850", "replace")
-assert "Listo" in salida, salida
+dice = linea()
+assert f"actualizado de la 0.0.1 a la {version()}" in dice, dice
 esperar(conectada, "Codos abierto tras la línea de PowerShell")
 assert not abiertos() & antes
+dice = linea()
+assert f"tienes la {version()}" in dice, dice
+esperar(conectada, "Codos abierto tras repetir la línea")
 print("La línea de PowerShell lo pone al día")
 
 # Desinstalar: se va el programa y se quedan los datos.

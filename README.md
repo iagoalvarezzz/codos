@@ -8,7 +8,7 @@ Aplicación de Windows para hincar los codos. Estudias en bloques, tú decides c
   <img src="docs/diario.png" width="260" alt="Diario de la semana con una barra por día">
 </p>
 
-**[Instalarla](#instalarla)** · [Todas las versiones](https://github.com/iagoalvarezzz/temporizador-concentracion/releases)
+**[Instalarla](#instalarla)** · [Todas las versiones](https://github.com/iagoalvarezzz/codos/releases)
 
 Las capturas llevan datos de ejemplo.
 
@@ -83,12 +83,12 @@ Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. 
 Abre PowerShell desde el menú Inicio, pega esta línea y pulsa Intro:
 
 ```powershell
-irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/main/instalar.ps1 | iex
+irm https://iagoalvarezzz.github.io/codos | iex
 ```
 
-Descarga la última versión, la instala y abre Codos. Para actualizar, usa la misma línea.
+Descarga la última versión, la instala y abre Codos. Para actualizar, usa la misma línea: al acabar te dice si lo ha instalado, si lo ha actualizado y de qué versión a cuál, o si ya estaba al día.
 
-Si prefieres no usar PowerShell, descarga `Codos-instalar.exe` de [la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest), ábrelo y pulsa **Instalar**: hace lo mismo. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
+Si prefieres no usar PowerShell, descarga `Codos-instalar.exe` de [la última versión](https://github.com/iagoalvarezzz/codos/releases/latest), ábrelo y pulsa **Instalar**: hace lo mismo. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
 
 - No pide permisos de administrador. Se instala en `%LOCALAPPDATA%\Programs\Codos` y aparece en el menú Inicio.
 - Al actualizar, Codos se cierra y se vuelve a abrir solo. Si hay una sesión en marcha, te pide que la termines antes.
