@@ -1,6 +1,6 @@
 # Codos
 
-Aplicación de Windows para hincar los codos por bloques. Tú decides cuándo empieza el descanso y el registro se queda en tu PC.
+Aplicación de Windows para hincar los codos. Estudias en bloques, tú decides cuándo empieza el descanso y el registro se queda en tu PC.
 
 <p>
   <img src="docs/inicio.png" width="260" alt="Pantalla de inicio: 4 h, 10 bloques, asignaturas y botón Empezar">

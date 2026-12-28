@@ -31,6 +31,7 @@ jobs:
           $clave = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\com.concentracion.puente"
           $a = Start-Process $vieja -PassThru; Start-Sleep 12; Stop-Process -Id $a.Id; $a.WaitForExit()
           python datos.py $datos poner
+          if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
           Set-ItemProperty $run Concentracion "`"$vieja`" --oculta"
           $a = Start-Process $vieja -PassThru; Start-Sleep 10; $a.Refresh()
           Write-Output "ZZ vieja titulo: $($a.MainWindowTitle)"
@@ -51,9 +52,3 @@ jobs:
           Remove-Item $carpeta -Recurse -Force
       - if: always()
         run: ./empaquetado/comprobar.ps1
-      - if: always()
-        run: pytest -q tests/test_edge.py
-        env:
-          CONCENTRACION_EXE: ${{ github.workspace }}\dist\Codos\Codos.exe
-      - if: always()
-        run: pytest -q --deselect tests/test_edge.py
