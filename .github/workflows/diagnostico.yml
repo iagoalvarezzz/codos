@@ -1,26 +1,28 @@
 name: diagnostico
 on:
   push:
-permissions:
-  contents: read
+permissions: {}
 jobs:
   diagnostico:
     runs-on: windows-latest
     continue-on-error: true
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - run: python -m pip install -q -e ".[dev]"
-      - run: pyinstaller --noconfirm --windowed --name Codos --icon empaquetado/icono.ico --collect-data concentracion empaquetado/arranque.py
-      - run: |
-          $version = python -c "from concentracion.edge.instalar import version; print(version())"
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" empaquetado\instalador.iss
-          Get-Item dist\Codos-instalar.exe | % { "ZZ instalador $($_.Length)" }
-      - run: python mirar.py dist/Codos-instalar.exe
-        env:
-          QT_QPA_PLATFORM: windows
+      - shell: powershell
+        run: |
+          function Estado($que) {
+            $p = @(Get-Process Codos -ErrorAction SilentlyContinue)
+            $f = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{d350b393-5dbd-460f-9329-90896a3454fe}_is1" -ErrorAction SilentlyContinue
+            Write-Output "ZZ $que | version $($f.DisplayVersion) | abiertos $($p.Count) id $($p.Id) | $($p.Path) | menu $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Codos.lnk")"
+          }
+          Write-Output "ZZ PowerShell $($PSVersionTable.PSVersion) politica $(Get-ExecutionPolicy)"
+          Estado antes
+          foreach ($i in 1, 2) {
+            $t = Get-Date
+            powershell -NoProfile -Command "irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/main/instalar.ps1 | iex" | % { "ZZ > $_" }
+            Write-Output "ZZ tarda $([int]((Get-Date) - $t).TotalSeconds) s"
+            Start-Sleep 6; Estado "vez $i"
+          }
+      - shell: pwsh
+        run: |
+          pwsh -NoProfile -Command "irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/main/instalar.ps1 | iex" | % { "ZZ 7> $_" }

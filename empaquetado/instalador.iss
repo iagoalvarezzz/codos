@@ -72,7 +72,7 @@ begin
       Intentos := Intentos + 1;
     end;
     if Abierta and (SuppressibleMsgBox('Codos está abierto. Si estás estudiando, termina la sesión.' + #13#10 +
-      'Para salir: botón derecho en su icono, junto al reloj, y «Salir».', mbError, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL) then
+      'Para salir: botón derecho en su icono, junto al reloj, y «Salir». Después, pulsa «Reintentar».', mbError, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL) then
     begin
       Result := False;
       Exit;
