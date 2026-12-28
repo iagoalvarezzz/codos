@@ -85,12 +85,12 @@ def test_seguir_estudiando_y_volver_a_pedirlo_empieza_de_cero(estricto):
 @pytest.mark.parametrize(
     ("estado", "minutos"), [("pausa", 120), ("pausa", 0), ("descanso", 120), ("entre_bloques", 120)]
 )
-def test_pausar_o_descansar_no_lo_salta(estricto, estado, minutos):
+def test_suspender_o_descansar_no_lo_salta(estricto, estado, minutos):
     marcha = estricto.ventana.marcha
     estricto.empezar(minutos=minutos)
     estricto.pasar(m(5))
     if estado == "pausa":
-        marcha.pausar.click()
+        estricto.sistema.se_suspende.emit()
     else:
         estricto.pasar(m(20))
         marcha.principal.click()
@@ -163,7 +163,7 @@ def test_negro_mientras_cuenta_y_amarillo_en_pausa(estricto):
     estricto.ventana.marcha.boton_terminar.click()
     assert f"background: {TINTA}" in salida.styleSheet().split("}")[0]
     salida.boton_seguir.click()
-    estricto.ventana.marcha.pausar.click()
+    estricto.sistema.se_suspende.emit()
     estricto.ventana.marcha.boton_terminar.click()
     assert f"background: {TINTA}" not in salida.styleSheet().split("}")[0]
 

@@ -218,7 +218,6 @@ class Ventana(QMainWindow):
         self.menu = QMenu(self)
         self.menu.addAction("Abrir", self.abrir)
         self.accion_principal: QAction = self.menu.addAction("", self.marcha.hacer_principal)
-        self.accion_pausa: QAction = self.menu.addAction("Pausar", self.marcha.alternar_pausa)
         self.menu.addAction("Nota rápida", self.nota.abrir)
         self.menu.addSeparator()
         self.accion_mini: QAction = self.menu.addAction("Mini contador")
@@ -270,10 +269,8 @@ class Ventana(QMainWindow):
         marcha, estudiando = self.marcha, self._estudiando
         estado = self.control.motor.estado if estudiando else None
         negro = estado in (Estado.BLOQUE, Estado.EXTRA)
-        self.accion_principal.setVisible(estado in PRINCIPAL and estado is not Estado.PAUSA)
+        self.accion_principal.setVisible(estado in PRINCIPAL)
         self.accion_principal.setText(marcha.principal.text())
-        self.accion_pausa.setVisible(estudiando and estado is not Estado.ENTRE_BLOQUES)
-        self.accion_pausa.setText("Reanudar" if estado is Estado.PAUSA else "Pausar")
 
         self.bandeja.setIcon(self._iconos["_estudio" if negro else ""])
         tiempo = marcha.contador.text()

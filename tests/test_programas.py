@@ -252,12 +252,14 @@ def test_el_descanso_libera_y_al_volver_se_cierra(con_discord):
     banco.segundos(60)
     assert banco.sistema.pedidos == []
     marcha.hacer_principal()
-    banco.segundos(30)
-    assert banco.control.motor.estado is Estado.ENTRE_BLOQUES and banco.sistema.pedidos == []
+    assert banco.control.motor.estado is Estado.ENTRE_BLOQUES
+    banco.segundos(3)
+    assert banco.ventana.aviso.isVisible() and banco.sistema.pedidos == []
+    # Ni empezar el bloque ni suspender el PC vuelven a contar desde el principio.
     marcha.hacer_principal()
+    banco.segundos(4)
+    banco.sistema.se_suspende.emit()
     banco.segundos(5)
-    marcha.alternar_pausa()  # la pausa de un bloque no sirve para saltárselo
-    banco.segundos(7)
     assert banco.sistema.pedidos == ["discord.exe"]
 
 

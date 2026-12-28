@@ -216,19 +216,20 @@ def test_el_menu_ofrece_lo_que_toca(banco):
     v = banco.ventana
 
     def opciones():
-        acciones = (v.accion_principal, v.accion_pausa)
-        return [a.text() for a in acciones if a.isVisible()]
+        fijas = ("Abrir", "Nota rápida", "Mini contador", "Salir")
+        acciones = [a for a in v.menu.actions() if a.isVisible() and not a.isSeparator()]
+        return [a.text() for a in acciones if a.text() not in fijas]
 
     assert opciones() == []
     banco.empezar()
-    assert opciones() == ["Pausar"]
+    assert opciones() == []  # a mitad de bloque no se para
     banco.pasar(m(25))
-    assert opciones() == ["Descansar 5 min", "Pausar"]
-    v.accion_pausa.trigger()
+    assert opciones() == ["Descansar 5 min"]
+    banco.sistema.se_suspende.emit()
     assert opciones() == ["Reanudar"]
-    v.accion_pausa.trigger()
     v.accion_principal.trigger()
-    assert opciones() == ["Volver ya", "Pausar"]
+    v.accion_principal.trigger()
+    assert opciones() == ["Volver ya"]
     banco.pasar(m(5))
     assert opciones() == ["Seguir"]
 
@@ -239,9 +240,9 @@ def test_el_menu_ofrece_lo_que_toca(banco):
 def test_mantiene_despierto_el_pc_solo_cuando_hace_falta(banco):
     banco.empezar()
     assert banco.sistema.despierto
-    banco.ventana.marcha.alternar_pausa()
+    banco.sistema.se_suspende.emit()
     assert not banco.sistema.despierto
-    banco.ventana.marcha.alternar_pausa()
+    banco.ventana.marcha.principal.click()
     banco.pasar(m(25))
     banco.pasar(m(119))
     assert banco.sistema.despierto
@@ -347,7 +348,7 @@ def test_una_ausencia_durante_la_pausa_no_cuenta(banco):
     banco.sistema.quieto = timedelta(0)
     banco.empezar()
     banco.pasar(m(5))
-    banco.ventana.marcha.alternar_pausa()
+    banco.sistema.se_suspende.emit()
     ausentarse(banco, 60)
     banco.ventana.marcha.boton_terminar.click()
     assert banco.ventana.cierre.ausencias == []

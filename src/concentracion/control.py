@@ -176,8 +176,7 @@ class Control:
         return avisos
 
     def accion(self, nombre: str) -> list[Aviso]:
-        """Ejecuta «empezar», «descansar», «terminar_descanso», «pausar», «reanudar» o
-        «suspender».
+        """Ejecuta «empezar», «descansar», «terminar_descanso», «reanudar» o «suspender».
 
         Si el estado cambió justo antes del clic, la acción se ignora.
         """
@@ -321,7 +320,7 @@ class Control:
         self._almacen.guardar_programas(self._lista, programas, self._perfil)
 
     def reglas_ahora(self) -> Reglas:
-        """Las de esta sesión mientras se estudia. En el descanso no se cierra nada."""
+        """Las de esta sesión. Mientras dura el descanso no se cierra nada."""
         bloquea = self.motor is not None and self.motor.bloquea
         return self._reglas_sesion if bloquea else Reglas()
 

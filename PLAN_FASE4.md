@@ -47,7 +47,7 @@ El CSV se calcula desde los tramos, igual que el diario. Redondea a la centésim
 | Criterio de la especificación | Prueba |
 |---|---|
 | Cambiar de perfil cambia listas y duraciones | `test_cambiar_de_perfil_cambia_listas_y_duraciones` |
-| En modo estricto, salir exige la espera y la frase | `test_salir_exige_la_espera_y_la_frase`, `test_salir_del_todo_tambien_cuesta`, `test_pausar_o_descansar_no_lo_salta` |
+| En modo estricto, salir exige la espera y la frase | `test_salir_exige_la_espera_y_la_frase`, `test_salir_del_todo_tambien_cuesta`, `test_suspender_o_descansar_no_lo_salta` |
 | La salida de emergencia sigue disponible | `test_la_salida_de_emergencia_sigue_disponible`, `test_apagar_windows_guarda_sin_preguntar`, `test_sin_noticias_de_la_aplicacion_el_bloqueo_caduca` |
 | El CSV exportado suma lo mismo que el panel | `test_el_csv_suma_lo_mismo_que_el_panel`, con 18 días, recortes y sesiones que cruzan la medianoche |
 
@@ -78,6 +78,10 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 **Nombre (0.5.0).** La aplicación pasa a llamarse **Codos**, por «hincar los codos». Cambia lo que se ve: las ventanas, el ejecutable, la extensión y la descarga. Los datos, el arranque con Windows y la conexión con Edge siguen usando el nombre antiguo por dentro, así que al actualizar no hay que configurar nada otra vez.
 
 **Instalador (0.6.0).** `Codos-instalar.exe` instala o actualiza con un clic y sin permisos de administrador, y `instalar.ps1` lo descarga y lo ejecuta con una línea de PowerShell. Antes de copiar nada le pide a Codos que se cierre; Codos solo acepta si no hay una sesión sin guardar. Los puentes de Edge sí se cierran sin preguntar, porque solo pasan mensajes y Edge los vuelve a lanzar.
+
+**Sin botón de pausa (0.7.0).** Se quita **Pausar** de la ventana y del menú del icono. Parar a mitad de bloque era una excusa fácil, y en el descanso dejaba congelarlo con las webs libres. Ahora cada momento tiene una sola forma de parar: ninguna en el bloque, **Descansar** en el tiempo extra y **Volver ya** en el descanso. La pausa solo queda para cuando el PC se suspende, porque ese rato no es estudio; al volver se pulsa **Reanudar** y las webs siguen bloqueadas mientras tanto. Si te interrumpen, ese rato cuenta y se puede quitar al terminar.
+
+**Bloqueo al acabar el descanso (0.7.1).** Las webs y los programas vuelven a bloquearse en cuanto acaba el descanso o se pulsa **Volver ya**, sin esperar a **Seguir**. Antes bastaba con no pulsarlo para alargar el descanso. Cambia lo que decían D4 de la fase 2 y D10 de la fase 3 para el rato entre bloques.
 
 ## 7. Qué queda
 

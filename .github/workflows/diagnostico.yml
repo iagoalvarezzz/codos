@@ -1,28 +1,20 @@
 name: diagnostico
 on:
   push:
-permissions: {}
+permissions:
+  contents: read
 jobs:
   diagnostico:
     runs-on: windows-latest
     continue-on-error: true
     timeout-minutes: 10
     steps:
-      - shell: powershell
-        run: |
-          function Estado($que) {
-            $p = @(Get-Process Codos -ErrorAction SilentlyContinue)
-            $f = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{d350b393-5dbd-460f-9329-90896a3454fe}_is1" -ErrorAction SilentlyContinue
-            Write-Output "ZZ $que | version $($f.DisplayVersion) | abiertos $($p.Count) id $($p.Id) | $($p.Path) | menu $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Codos.lnk")"
-          }
-          Write-Output "ZZ PowerShell $($PSVersionTable.PSVersion) politica $(Get-ExecutionPolicy)"
-          Estado antes
-          foreach ($i in 1, 2) {
-            $t = Get-Date
-            powershell -NoProfile -Command "irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/main/instalar.ps1 | iex" | % { "ZZ > $_" }
-            Write-Output "ZZ tarda $([int]((Get-Date) - $t).TotalSeconds) s"
-            Start-Sleep 6; Estado "vez $i"
-          }
+      - uses: actions/checkout@v7
       - shell: pwsh
         run: |
-          pwsh -NoProfile -Command "irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/main/instalar.ps1 | iex" | % { "ZZ 7> $_" }
+          $s = Start-Process python "-m http.server 8123" -PassThru; Start-Sleep 3
+          foreach ($ps in "powershell", "pwsh") {
+            & $ps -NoProfile -Command "irm http://127.0.0.1:8123/docs | iex" 2>&1 | % { "ZZ $ps > $_" }
+            Start-Sleep 5; $p = @(Get-Process Codos -ErrorAction SilentlyContinue); "ZZ $ps abiertos $($p.Count) id $($p.Id)"
+          }
+          Stop-Process -Id $s.Id

@@ -42,7 +42,7 @@ def test_sesion_completa_con_recorte(banco):
     marcha.principal.click()
     banco.pasar(m(5))
     assert marcha.contador.text() == "20:00"
-    marcha.pausar.click()
+    banco.sistema.se_suspende.emit()
     banco.pasar(m(5))
     assert (marcha.estado.text(), marcha.contador.text()) == ("EN PAUSA", "05:00")
     marcha.principal.click()
@@ -78,7 +78,7 @@ def test_negro_solo_mientras_se_estudia(banco):
     assert fondo() == AMARILLO
     marcha.principal.click()
     assert fondo() == TINTA
-    marcha.pausar.click()
+    banco.sistema.se_suspende.emit()
     assert fondo() == AMARILLO
 
 
