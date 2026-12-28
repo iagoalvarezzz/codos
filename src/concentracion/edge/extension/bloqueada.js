@@ -16,6 +16,7 @@ const DETALLES = {
   bloque: (hasta) => `Puedes descansar a las ${HORA.format(hasta)}.`,
   extra: () => "Ya puedes descansar cuando quieras.",
   pausa: () => "La sesión está en pausa y las webs siguen bloqueadas.",
+  entre_bloques: () => "Se acabó el descanso.",
 };
 
 function pintar(estado) {

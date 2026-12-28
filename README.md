@@ -36,7 +36,7 @@ Si pasas 30 minutos o más sin tocar el teclado ni el ratón, al terminar te ofr
   <img src="docs/bloqueada.png" width="420" alt="Página negra con el nombre de la web bloqueada y la hora del descanso">
 </p>
 
-Las webs se bloquean enteras mientras estudias y quedan libres en el descanso. Con una sesión en marcha no se puede cambiar la lista. El cierre y el diario muestran cuántas veces has intentado abrir cada una.
+Las webs se bloquean enteras mientras estudias y quedan libres en el descanso. En cuanto acaba, se vuelven a bloquear, aunque aún no hayas pulsado **Seguir**. Con una sesión en marcha no se puede cambiar la lista. El cierre y el diario muestran cuántas veces has intentado abrir cada una.
 
 La extensión no lee las páginas que visitas. Solo funciona en Edge y en los perfiles donde la instales. Edge avisará de vez en cuando de que tienes una extensión en modo de desarrollador: si la desactivas, no se bloquea nada y la aplicación lo indica.
 
@@ -55,7 +55,7 @@ En **Ajustes**, **Programas**, **Cambiar**, toca los que quieras de «Abiertos a
 - Antes de cerrar un programa sale un aviso de 10 segundos. Después se le pide que se cierre, igual que al pulsar la X: si pregunta si quieres guardar, espera a que contestes.
 - **Forzar** sirve para los que se esconden junto al reloj, como Discord. Si 10 segundos después siguen en marcha, los termina y se pierde lo que no hayas guardado.
 
-En el descanso puedes abrirlos. La lista tampoco se cambia con una sesión en marcha. A los programas que abras como administrador no se les puede pedir que se cierren: si pasa, la aplicación te lo dirá.
+En el descanso puedes abrirlos; al acabar, vuelve el aviso y se cierran. La lista tampoco se cambia con una sesión en marcha. A los programas que abras como administrador no se les puede pedir que se cierren: si pasa, la aplicación te lo dirá.
 
 ### Ajustes distintos para una asignatura
 

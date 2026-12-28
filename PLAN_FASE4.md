@@ -81,6 +81,8 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Sin botón de pausa (0.7.0).** Se quita **Pausar** de la ventana y del menú del icono. Parar a mitad de bloque era una excusa fácil, y en el descanso dejaba congelarlo con las webs libres. Ahora cada momento tiene una sola forma de parar: ninguna en el bloque, **Descansar** en el tiempo extra y **Volver ya** en el descanso. La pausa solo queda para cuando el PC se suspende, porque ese rato no es estudio; al volver se pulsa **Reanudar** y las webs siguen bloqueadas mientras tanto. Si te interrumpen, ese rato cuenta y se puede quitar al terminar.
 
+**Bloqueo al acabar el descanso (0.7.1).** Las webs y los programas vuelven a bloquearse en cuanto acaba el descanso o se pulsa **Volver ya**, sin esperar a **Seguir**. Antes bastaba con no pulsarlo para alargar el descanso. Cambia lo que decían D4 de la fase 2 y D10 de la fase 3 para el rato entre bloques.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

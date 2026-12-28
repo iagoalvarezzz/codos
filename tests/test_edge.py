@@ -119,7 +119,7 @@ def test_la_pestana_abierta_antes_deja_de_poder_usarse(app, navegador, pagina):
     assert app.intentos == []  # ya estaba abierta: no es un intento
 
 
-def test_al_acabar_se_puede_volver_a_la_misma_pagina(app, navegador, pagina):
+def test_en_el_descanso_se_puede_volver_a_la_misma_pagina(app, navegador, pagina):
     app.bloquear("extra")
     navegador.ir(pagina, navegador.url("video.test", "/clase?t=90"))
     app.esperar(lambda: navegador.esta_en(pagina, BLOQUEADA))
@@ -130,6 +130,10 @@ def test_al_acabar_se_puede_volver_a_la_misma_pagina(app, navegador, pagina):
     app.esperar(lambda: navegador.esta_en(pagina, "/clase?t=90"))
     assert pagina.url == navegador.url("video.test", "/clase?t=90")
     assert pagina.title() == "web abierta"
+    # Se acaba el descanso con la web abierta.
+    app.bloquear("entre_bloques")
+    app.esperar(lambda: navegador.esta_en(pagina, BLOQUEADA))
+    app.esperar(lambda: pagina.inner_text("#detalle") == "Se acabó el descanso.")
 
 
 def test_bloquea_las_webs_que_se_sirven_de_su_copia_guardada(app, navegador, pagina):

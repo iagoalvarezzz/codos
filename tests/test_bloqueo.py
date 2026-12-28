@@ -90,12 +90,24 @@ def test_bloquea_al_estudiar_y_no_en_el_descanso(con_webs):
     banco.sistema.se_suspende.emit()
     assert banco.control.motor.estado is Estado.DESCANSO  # el descanso no se congela
     marcha.hacer_principal()
-    assert banco.control.motor.estado is Estado.ENTRE_BLOQUES
-    assert pide(banco) is None
+    assert pide(banco) == "entre_bloques"
     marcha.hacer_principal()
     assert pide(banco) == "bloque"
     banco.ventana.marcha.boton_terminar.click()
     assert pide(banco) is None
+
+
+def test_al_acabar_el_descanso_se_vuelve_a_bloquear_sin_pulsar_nada(con_webs):
+    banco = con_webs
+    banco.empezar()
+    banco.pasar(m(25))
+    banco.ventana.marcha.hacer_principal()
+    banco.pasar(m(4))
+    assert pide(banco) is None
+    banco.pasar(m(1))
+    assert pide(banco) == "entre_bloques"
+    banco.pasar(m(60))
+    assert pide(banco) == "entre_bloques"
 
 
 def test_al_suspender_el_pc_sigue_bloqueando_la_pausa(con_webs):

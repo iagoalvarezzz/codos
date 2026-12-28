@@ -78,8 +78,8 @@ class Motor:
 
     @property
     def bloquea(self) -> bool:
-        """Mientras se estudia y también en pausa, que solo llega desde el estudio."""
-        return self.estado in (Estado.BLOQUE, Estado.EXTRA, Estado.PAUSA)
+        """Desde que se empieza hasta que se termina, salvo mientras dura el descanso."""
+        return self.estado not in (Estado.PREPARADO, Estado.DESCANSO, Estado.CERRADA)
 
     def estudiado(self, ahora: Instante) -> timedelta:
         return total_estudio(self.tramos) + self._estudio_abierto(ahora)
