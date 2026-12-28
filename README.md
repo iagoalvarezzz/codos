@@ -19,7 +19,7 @@ Estado: las cuatro fases de la especificación están construidas. Reparte bloqu
 1. Elige cuánto quieres estudiar con − y +, o pulsa la cifra y escribe el tiempo: `47`, `1:30` o `2 h`. La aplicación reparte los descansos y calcula a qué hora terminas. Por debajo de 30 minutos, − lo deja en «Libre», sin límite.
 2. Toca la asignatura y pulsa **Empezar**. La ventana se pone negra mientras estudias.
 3. Al cumplirse el bloque suena un aviso y el tiempo sigue contando. Descansa cuando quieras: el descanso se alarga según lo que lleves.
-4. Al terminar puedes quitar minutos del final si te despistaste.
+4. No se puede pausar un bloque. Si te interrumpen o te despistas, al terminar puedes quitar esos minutos.
 5. En **Diario**, las flechas pasan de una semana a otra y al tocar una barra se ve ese día. **Exportar** guarda todo en un archivo CSV para Excel. Si pones un objetivo semanal en **Ajustes**, ahí ves cuánto te falta.
 
 Con una sesión en marcha, si cierras la ventana, la minimizas o pones otro programa delante, sigue contando y sale un mini contador en pantalla. Púlsalo para volver. Su signo − lo reduce a un punto, y al pulsar el punto se despliega. También queda un icono junto al reloj. Para salir del todo, botón derecho en cualquiera de los dos y **Salir**. En **Ajustes**, **Más ajustes**, puedes hacer que se abra con Windows, ya escondida en ese icono.
@@ -36,7 +36,7 @@ Si pasas 30 minutos o más sin tocar el teclado ni el ratón, al terminar te ofr
   <img src="docs/bloqueada.png" width="420" alt="Página negra con el nombre de la web bloqueada y la hora del descanso">
 </p>
 
-Las webs se bloquean enteras mientras estudias, también en pausa, y quedan libres en el descanso. Con una sesión en marcha no se puede cambiar la lista. El cierre y el diario muestran cuántas veces has intentado abrir cada una.
+Las webs se bloquean enteras mientras estudias y quedan libres en el descanso. Con una sesión en marcha no se puede cambiar la lista. El cierre y el diario muestran cuántas veces has intentado abrir cada una.
 
 La extensión no lee las páginas que visitas. Solo funciona en Edge y en los perfiles donde la instales. Edge avisará de vez en cuando de que tienes una extensión en modo de desarrollador: si la desactivas, no se bloquea nada y la aplicación lo indica.
 

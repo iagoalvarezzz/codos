@@ -256,7 +256,7 @@ def test_el_descanso_libera_y_al_volver_se_cierra(con_discord):
     assert banco.control.motor.estado is Estado.ENTRE_BLOQUES and banco.sistema.pedidos == []
     marcha.hacer_principal()
     banco.segundos(5)
-    marcha.alternar_pausa()  # la pausa de un bloque no sirve para saltárselo
+    banco.sistema.se_suspende.emit()  # la pausa de un bloque no sirve para saltárselo
     banco.segundos(7)
     assert banco.sistema.pedidos == ["discord.exe"]
 

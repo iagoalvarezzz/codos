@@ -79,17 +79,16 @@ def test_bloquea_al_estudiar_y_no_en_el_descanso(con_webs):
     banco.pasar(m(25))
     assert pide(banco) == "extra"
     assert banco.edge.bloqueo.hasta is None
-    marcha.alternar_pausa()
-    assert pide(banco) == "pausa"  # si no, pausar bastaría para saltárselo
-    banco.pasar(m(90))
+    banco.sistema.se_suspende.emit()
     assert pide(banco) == "pausa"
-    marcha.alternar_pausa()
+    banco.pasar(m(90))
+    assert pide(banco) == "pausa"  # al volver, sigue bloqueando hasta que se reanude
+    marcha.hacer_principal()
     marcha.hacer_principal()
     assert banco.control.motor.estado is Estado.DESCANSO
     assert pide(banco) is None
-    marcha.alternar_pausa()
-    assert pide(banco) is None  # la pausa de un descanso tampoco bloquea
-    marcha.alternar_pausa()
+    banco.sistema.se_suspende.emit()
+    assert banco.control.motor.estado is Estado.DESCANSO  # el descanso no se congela
     marcha.hacer_principal()
     assert banco.control.motor.estado is Estado.ENTRE_BLOQUES
     assert pide(banco) is None

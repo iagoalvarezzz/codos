@@ -46,7 +46,6 @@ class Marcha(QWidget):
         super().__init__()
         self._control = control
         self._edge = edge
-        self._suspendido = False
         self._negro: bool | None = None
         self._estado_pintado: Estado | None = None
         self.rotulo = ""
@@ -66,7 +65,6 @@ class Marcha(QWidget):
             politica = pieza.sizePolicy()
             politica.setRetainSizeWhenHidden(True)
             pieza.setSizePolicy(politica)
-        self.pausar = boton("Pausar", lambda: self.accion("pausar"))
         self.boton_terminar = boton("Terminar", self.terminar.emit)
 
         lamina, caja = pagina()
@@ -91,13 +89,12 @@ class Marcha(QWidget):
         caja.addSpacing(12)
         caja.addWidget(self.principal)
         caja.addSpacing(12)
-        caja.addLayout(fila(self.pausar, self.boton_terminar, espacio=12))
+        caja.addWidget(self.boton_terminar)
         exterior = QVBoxLayout(self)
         exterior.setContentsMargins(0, 0, 0, 0)
         exterior.addWidget(lamina)
 
     def mostrar(self) -> None:
-        self._suspendido = False
         self._estado_pintado = None
         self.asignatura.setText(self._control.asignatura)
         self.objetivo.setText(self._control.objetivo)
@@ -115,20 +112,12 @@ class Marcha(QWidget):
         """Windows va a suspender el PC. Sin pitido: ya no hay nadie delante."""
         self._atender(self._control.accion("suspender"), avisar=False)
 
-    def alternar_pausa(self) -> None:
-        en_pausa = self._control.motor.estado is Estado.PAUSA
-        self.accion("reanudar" if en_pausa else "pausar")
-
     def hacer_principal(self) -> None:
         """Lo que haría el botón macizo: descansar, volver, seguir o reanudar."""
         if accion := PRINCIPAL.get(self._control.motor.estado):
             self.accion(accion)
 
     def _atender(self, avisos: list[Aviso], avisar: bool = True) -> None:
-        if Aviso.PAUSA_POR_SUSPENSION in avisos:
-            self._suspendido = True
-        elif self._control.motor.estado is not Estado.PAUSA:
-            self._suspendido = False
         self._pintar()
         if avisos and avisar:
             self.avisado.emit()
@@ -163,7 +152,7 @@ class Marcha(QWidget):
                 detalle = f"{largo(motor.trabajado(ahora))} sin descansar"
         elif estado is Estado.ENTRE_BLOQUES:
             detalle = "Se acabó el descanso"
-        elif self._suspendido:
+        elif estado is Estado.PAUSA:
             detalle = "El PC se suspendió"
         self.detalle.setText(detalle)
         descansando = estado is Estado.DESCANSO
@@ -191,7 +180,6 @@ class Marcha(QWidget):
                 }[estado]
             )
         self.principal.setVisible(estado in PRINCIPAL)
-        self.pausar.setVisible(estado not in (Estado.PAUSA, Estado.ENTRE_BLOQUES))
         self.pintar_webs()
         self.programas.setText(estado_programas(self._control.reglas_ahora()))
         self.pintada.emit()

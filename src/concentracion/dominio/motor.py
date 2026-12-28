@@ -78,9 +78,8 @@ class Motor:
 
     @property
     def bloquea(self) -> bool:
-        """Mientras se estudia y en sus pausas: si no, pausar bastaría para saltárselo."""
-        estado = self._antes_de_pausa if self.estado is Estado.PAUSA else self.estado
-        return estado in (Estado.BLOQUE, Estado.EXTRA)
+        """Mientras se estudia y también en pausa, que solo llega desde el estudio."""
+        return self.estado in (Estado.BLOQUE, Estado.EXTRA, Estado.PAUSA)
 
     def estudiado(self, ahora: Instante) -> timedelta:
         return total_estudio(self.tramos) + self._estudio_abierto(ahora)
@@ -202,12 +201,6 @@ class Motor:
             self.estado = Estado.ENTRE_BLOQUES
         return avisos
 
-    def pausar(self, ahora: Instante) -> list[Aviso]:
-        avisos = self.actualizar(ahora)
-        self._exigir("pausar", Estado.BLOQUE, Estado.EXTRA, Estado.DESCANSO)
-        self._pausar_en(ahora)
-        return avisos
-
     def reanudar(self, ahora: Instante) -> list[Aviso]:
         avisos = self.actualizar(ahora)
         self._exigir("reanudar", Estado.PAUSA)
@@ -216,7 +209,10 @@ class Motor:
         return avisos
 
     def suspender(self, ahora: Instante) -> list[Aviso]:
-        """Windows avisa de que va a suspenderse. El descanso sigue corriendo."""
+        """Windows avisa de que va a suspenderse. El descanso sigue corriendo.
+
+        Es la única forma de llegar a la pausa: no hay botón para parar a mitad de un bloque.
+        """
         avisos = self.actualizar(ahora)
         if self.estado in (Estado.BLOQUE, Estado.EXTRA):
             self._pausar_en(ahora)

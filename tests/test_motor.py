@@ -38,7 +38,7 @@ def test_jornada_de_resultado_conocido(reloj):
     motor = Motor()
     motor.empezar(reloj.ahora())
     correr(motor, reloj, m(10))
-    motor.pausar(reloj.ahora())
+    motor.suspender(reloj.ahora())
     correr(motor, reloj, m(5))
     motor.reanudar(reloj.ahora())
     correr(motor, reloj, m(27))
@@ -78,7 +78,7 @@ def test_avisa_cada_30_minutos_de_extra(reloj):
     correr(motor, reloj, m(25))
     assert correr(motor, reloj, m(29)) == []
     assert correr(motor, reloj, m(1)) == [Aviso.SIGUE_EN_MARCHA]
-    motor.pausar(reloj.ahora())
+    motor.suspender(reloj.ahora())
     assert correr(motor, reloj, m(60)) == []
     motor.reanudar(reloj.ahora())
     assert correr(motor, reloj, m(65)) == [Aviso.SIGUE_EN_MARCHA] * 2
@@ -237,7 +237,7 @@ def test_atrasar_la_hora_entre_bloques_no_solapa_tramos(reloj):
 
 # Secuencias aleatorias
 
-ACCIONES = ["empezar", "descansar", "terminar_descanso", "pausar", "reanudar", "suspender"]
+ACCIONES = ["empezar", "descansar", "terminar_descanso", "reanudar", "suspender"]
 
 
 @settings(max_examples=400, deadline=None)

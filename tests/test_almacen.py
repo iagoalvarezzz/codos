@@ -38,7 +38,7 @@ def test_ida_y_vuelta_exacta_con_recorte(almacen):
     reloj, motor = RelojSimulado(INICIO), Motor()
     motor.empezar(reloj.ahora())
     correr(motor, reloj, m(20))
-    motor.pausar(reloj.ahora())
+    motor.suspender(reloj.ahora())
     correr(motor, reloj, m(3))
     motor.reanudar(reloj.ahora())
     correr(motor, reloj, m(15))

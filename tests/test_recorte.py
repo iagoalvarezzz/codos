@@ -45,7 +45,7 @@ def test_descartar_en_medio_conserva_todo_lo_demas():
     motor = Motor()
     motor.empezar(reloj.ahora())
     correr(motor, reloj, m(20))
-    motor.pausar(reloj.ahora())
+    motor.suspender(reloj.ahora())
     correr(motor, reloj, m(10))
     motor.reanudar(reloj.ahora())
     correr(motor, reloj, m(15))
