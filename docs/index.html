@@ -1,0 +1,59 @@
+<# <!--
+Esta página también es un guion de PowerShell: «irm https://iagoalvarezzz.github.io/codos | iex».
+PowerShell se salta todo hasta el final de la página y ejecuta la penúltima línea.
+El navegador hace lo contrario: enseña la página y se salta esa línea.
+-->
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="description" content="Temporizador de estudio para Windows">
+<title>Codos</title>
+<link rel="icon" href="icono.png">
+<style>
+  @font-face { font-family: "Unbounded"; src: url("unbounded_black.ttf"); font-weight: 900; }
+  @font-face { font-family: "Inter"; src: url("inter_medium.ttf"); font-weight: 500; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; padding: clamp(24px, 8vw, 120px); background: #ffe500; color: #0d0d0d;
+    font-size: 0; /* esconde la marca con la que empieza el archivo */
+  }
+  main { max-width: 860px; font: 500 18px/1.5 "Inter", sans-serif; }
+  h1 { font: 900 clamp(56px, 14vw, 150px) / 1 "Unbounded", sans-serif; letter-spacing: -0.05em; }
+  p { margin-top: 24px; max-width: 560px; }
+  .linea {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    margin-top: 48px; padding: 20px 20px 20px 28px; border-radius: 36px; background: #0d0d0d; color: #ffe500;
+  }
+  code { font: 500 clamp(14px, 2.4vw, 19px) / 1.4 Consolas, monospace; overflow-wrap: anywhere; }
+  button {
+    padding: 14px 24px; border: 0; border-radius: 30px; background: #ffe500; color: #0d0d0d;
+    font: 900 14px/1 "Unbounded", sans-serif; cursor: pointer;
+  }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>codos</h1>
+  <p>Temporizador de estudio para Windows. Estudias en bloques, descansas cuando toca y las webs que te distraen se quedan fuera.</p>
+  <div class="linea">
+    <code>irm https://iagoalvarezzz.github.io/codos | iex</code>
+    <button>Copiar</button>
+  </div>
+  <p>Pégala en PowerShell. Lo instala y, si ya lo tienes, lo actualiza.</p>
+  <p>También puedes <a href="https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest/download/Codos-instalar.exe">descargar el instalador</a> o <a href="https://github.com/iagoalvarezzz/temporizador-concentracion">ver el código</a>.</p>
+</main>
+<script>
+  const boton = document.querySelector("button");
+  boton.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(document.querySelector("code").textContent);
+    boton.textContent = "Copiada";
+  });
+</script>
+</body>
+</html>
+<!-- #>
+irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/main/instalar.ps1 | iex
+# -->
