@@ -19,8 +19,8 @@ def lanzar(nombre, tope, cada, *orden):
     print(f"ZZ {nombre}: codigo {p.poll()} en {time.monotonic() - t0:.1f} s", flush=True)
     return p
 def callar(): subprocess.run(["taskkill", "/F", "/IM", "Codos.exe"], capture_output=True)
-lanzar("mano", 90, 4); time.sleep(4); foto("mano_fin")
-lanzar("otravez", 90, 6)
+lanzar("mano", 40, 2, "/SILENT"); time.sleep(4); foto("mano_fin")
+lanzar("otravez", 40, 5, "/SILENT")
 time.sleep(3); callar(); time.sleep(1)
 v = QWidget(); v.setWindowTitle("Concentracion.Receptor"); v.winId()
-p = lanzar("ocupado", 9, 4); foto("ocupado_fin"); subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+p = lanzar("ocupado", 9, 4, "/SILENT"); foto("ocupado_fin"); subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)

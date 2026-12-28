@@ -77,7 +77,7 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Nombre (0.5.0).** La aplicación pasa a llamarse **Codos**, por «hincar los codos». Cambia lo que se ve: las ventanas, el ejecutable, la extensión y la descarga. Los datos, el arranque con Windows y la conexión con Edge siguen usando el nombre antiguo por dentro, así que al actualizar no hay que configurar nada otra vez.
 
-**Instalador (0.6.0).** `Codos-instalar.exe` instala o actualiza sin preguntas ni permisos de administrador, y `instalar.ps1` lo descarga y lo ejecuta con una línea de PowerShell. Antes de copiar nada le pide a Codos que se cierre; Codos solo acepta si no hay una sesión sin guardar. Los puentes de Edge sí se cierran sin preguntar, porque solo pasan mensajes y Edge los vuelve a lanzar.
+**Instalador (0.6.0).** `Codos-instalar.exe` instala o actualiza con un clic y sin permisos de administrador, y `instalar.ps1` lo descarga y lo ejecuta con una línea de PowerShell. Antes de copiar nada le pide a Codos que se cierre; Codos solo acepta si no hay una sesión sin guardar. Los puentes de Edge sí se cierran sin preguntar, porque solo pasan mensajes y Edge los vuelve a lanzar.
 
 ## 7. Qué queda
 

@@ -11,7 +11,7 @@ DefaultDirName={localappdata}\Programs\Codos
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Nada que elegir: se abre, instala y arranca Codos.
+; Nada que elegir: solo sale el botón «Instalar» y al acabar se abre Codos.
 DisableWelcomePage=yes
 DisableDirPage=yes
 DisableProgramGroupPage=yes

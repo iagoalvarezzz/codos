@@ -88,7 +88,7 @@ irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/m
 
 Descarga la última versión, la instala y abre Codos. Para actualizar, usa la misma línea.
 
-Si prefieres no usar PowerShell, descarga `Codos-instalar.exe` de [la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest) y ábrelo: hace lo mismo. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
+Si prefieres no usar PowerShell, descarga `Codos-instalar.exe` de [la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest), ábrelo y pulsa **Instalar**: hace lo mismo. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
 
 - No pide permisos de administrador. Se instala en `%LOCALAPPDATA%\Programs\Codos` y aparece en el menú Inicio.
 - Al actualizar, Codos se cierra y se vuelve a abrir solo. Si hay una sesión en marcha, te pide que la termines antes.
