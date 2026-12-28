@@ -3,7 +3,7 @@ import sys
 
 c = sqlite3.connect(sys.argv[1])
 if len(sys.argv) > 2:
-    c.execute("insert into asignatura (nombre) values ('Fisica')")
+    c.execute("insert into asignatura (nombre, clave) values ('Fisica', 'fisica')")
     c.execute("insert into ajuste (clave, valor) values ('edge', '1')")
     c.commit()
 else:
