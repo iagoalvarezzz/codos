@@ -269,6 +269,20 @@ def test_suspender_pausa_en_el_acto_y_se_guarda(banco):
     assert total_estudio(banco.almacen.tramos(1)) == m(10) + timedelta(seconds=5)
 
 
+def test_al_actualizar_no_se_pierde_una_sesion(banco, qtbot):
+    v = banco.ventana
+    banco.empezar()
+    banco.pasar(m(10))
+    with qtbot.assertNotEmitted(v.salir):
+        banco.sistema.cerrar.emit()
+        v.terminar()  # en la pantalla de cierre tampoco está guardada
+        banco.sistema.cerrar.emit()
+    assert v.cierre.isVisible()
+    v.guardar(None)
+    with qtbot.waitSignal(v.salir):
+        banco.sistema.cerrar.emit()
+
+
 # Ausencias
 
 

@@ -7,7 +7,7 @@ jobs:
   diagnostico:
     runs-on: windows-latest
     continue-on-error: true
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -17,38 +17,28 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: python -m pip install -q -e ".[dev]"
       - run: pyinstaller --noconfirm --windowed --name Codos --icon empaquetado/icono.ico --collect-data concentracion empaquetado/arranque.py
-      - name: actualizar desde la 0.4.2
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: |
+          $version = python -c "from concentracion.edge.instalar import version; print(version())"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" empaquetado\instalador.iss
+          Get-Item dist\Codos-instalar.exe | % { "ZZ instalador $($_.Length)" }
+      - run: ./empaquetado/comprobar.ps1
+      - run: python empaquetado/comprobar_instalador.py dist/Codos-instalar.exe
+      - name: a mano
+        if: always()
         run: |
-          gh release download v0.4.2 --pattern "*.zip" --dir vieja
-          Expand-Archive vieja\Concentracion-windows.zip vieja\app
-          $vieja = (Get-ChildItem vieja\app -Recurse -Filter Concentracion.exe | Select-Object -First 1).FullName
-          $nueva = "$PWD\dist\Codos\Codos.exe"
-          $carpeta = "$env:LOCALAPPDATA\Concentracion"
-          $datos = "$carpeta\concentracion.db"
-          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-          $clave = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\com.concentracion.puente"
-          $a = Start-Process $vieja -PassThru; Start-Sleep 12; Stop-Process -Id $a.Id; $a.WaitForExit()
-          python datos.py $datos poner
-          if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
-          Set-ItemProperty $run Concentracion "`"$vieja`" --oculta"
-          $a = Start-Process $vieja -PassThru; Start-Sleep 10; $a.Refresh()
-          Write-Output "ZZ vieja titulo: $($a.MainWindowTitle)"
-          Write-Output "ZZ vieja puente: $((Get-Content (Get-ItemPropertyValue $clave '(default)') -Raw | ConvertFrom-Json).path)"
-          $b = Start-Process $nueva -PassThru; $salio = $b.WaitForExit(15000)
-          Write-Output "ZZ con la vieja abierta, la nueva termina: $salio codigo $($b.ExitCode); la vieja sigue: $(-not $a.HasExited)"
-          Stop-Process -Id $a.Id; $a.WaitForExit()
-          $b = Start-Process $nueva -PassThru; Start-Sleep 12; $b.Refresh()
-          Write-Output "ZZ nueva titulo: $($b.MainWindowTitle) viva: $(-not $b.HasExited)"
-          Write-Output "ZZ arranque: $(Get-ItemPropertyValue $run Concentracion)"
-          Write-Output "ZZ puente: $((Get-Content (Get-ItemPropertyValue $clave '(default)') -Raw | ConvertFrom-Json).path)"
-          $m = Get-Content "$carpeta\extension\manifest.json" -Raw -Encoding utf8 | ConvertFrom-Json
-          Write-Output "ZZ extension: $($m.name) $($m.version)"
-          Stop-Process -Id $b.Id; $b.WaitForExit()
-          python datos.py $datos
-          Write-Output "ZZ carpeta Codos aparte: $(Test-Path "$env:LOCALAPPDATA\Codos")"
-          Remove-ItemProperty $run Concentracion
-          Remove-Item $carpeta -Recurse -Force
-      - if: always()
-        run: ./empaquetado/comprobar.ps1
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $p = Start-Process dist\Codos-instalar.exe -PassThru
+          foreach ($i in 1..24) {
+            $a = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object System.Drawing.Bitmap $a.Width, $a.Height
+            [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($a.Location, [System.Drawing.Point]::Empty, $a.Size); $b.Save("$PWD\foto$('{0:d2}' -f $i).png"); Start-Sleep -Milliseconds 500 }
+          Write-Output "ZZ a mano termina solo: $($p.HasExited)"
+      - run: pytest -q
+      - run: pytest -q -rs tests/test_windows.py tests/test_programas_windows.py
+        env:
+          QT_QPA_PLATFORM: windows
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fotos
+          path: foto*.png
+          retention-days: 1

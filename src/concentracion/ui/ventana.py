@@ -113,6 +113,7 @@ class Ventana(QMainWindow):
         self.cierre.guardar.connect(self.guardar)
         self.sistema.se_suspende.connect(self._suspender)
         self.sistema.abrir.connect(self.abrir)
+        self.sistema.cerrar.connect(self._ceder)
 
         self.temporizador = QTimer(self)
         self.temporizador.setInterval(250)
@@ -350,6 +351,11 @@ class Ventana(QMainWindow):
             if not self._confirmar_salida():
                 return
         self._acabar()
+
+    def _ceder(self) -> None:
+        """Se cierra para que la actualicen, salvo que haya una sesión sin guardar."""
+        if not self.control.en_marcha:
+            self._acabar()
 
     def _acabar(self) -> None:
         self.temporizador.stop()

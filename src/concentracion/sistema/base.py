@@ -18,6 +18,8 @@ class Sistema(QObject):
     se_suspende = Signal()
     # Se ha vuelto a abrir la aplicación cuando ya estaba en marcha.
     abrir = Signal()
+    # El instalador va a cambiar o a quitar el programa y pide que se cierre.
+    cerrar = Signal()
 
     hay_arranque = False
     hay_edge = False
