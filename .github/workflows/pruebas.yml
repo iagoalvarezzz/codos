@@ -7,7 +7,7 @@ permissions:
 jobs:
   pruebas:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -27,10 +27,19 @@ jobs:
       - run: pytest -v tests/test_edge.py
         env:
           CONCENTRACION_EXE: ${{ github.workspace }}\dist\Codos\Codos.exe
+      - run: |
+          $version = python -c "from concentracion.edge.instalar import version; print(version())"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" empaquetado\instalador.iss
+      - run: python empaquetado/comprobar_instalador.py dist/Codos-instalar.exe
       - uses: actions/upload-artifact@v7
         with:
           name: Codos-windows
           path: dist/Codos
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Codos-instalar
+          path: dist/Codos-instalar.exe
           retention-days: 30
       - uses: actions/upload-artifact@v7
         if: always()
@@ -61,6 +70,7 @@ jobs:
             exit 0
           fi
           gh run download "$GITHUB_RUN_ID" --name Codos-windows --dir Codos
+          gh run download "$GITHUB_RUN_ID" --name Codos-instalar
           test -f Codos/Codos.exe
           zip -qr Codos-windows.zip Codos
-          gh release create "$version" Codos-windows.zip --target "$GITHUB_SHA" --title "Codos ${version#v}" --notes "Descarga **Codos-windows.zip**, descomprímelo entero y abre **Codos.exe**. Si ya la usabas, ciérrala antes: tus datos se conservan."
+          gh release create "$version" Codos-instalar.exe Codos-windows.zip --target "$GITHUB_SHA" --title "Codos ${version#v}" --notes "Descarga **Codos-instalar.exe** y ábrelo: instala Codos o lo actualiza, y tus datos se conservan. **Codos-windows.zip** es lo mismo sin instalar."

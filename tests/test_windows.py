@@ -57,6 +57,11 @@ def test_segunda_apertura(sistema, qtbot):
         assert avisar_a_la_abierta()
 
 
+def test_el_instalador_pide_que_se_cierre(sistema, qtbot):
+    with qtbot.waitSignal(sistema.cerrar, timeout=1000):
+        enviar(sistema, windows.WM_CERRAR, 0)
+
+
 def test_tiempo_sin_tocar_el_pc(sistema):
     user32.keybd_event(0x10, 0, 0, 0)
     user32.keybd_event(0x10, 0, TECLA_ARRIBA, 0)

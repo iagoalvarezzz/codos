@@ -25,6 +25,7 @@ from .dll import declarar, kernel32, user32
 WM_POWERBROADCAST = 0x0218
 PBT_APMSUSPEND = 0x0004
 WM_ABRIR = 0x8000 + 1  # WM_APP + 1
+WM_CERRAR = 0x8000 + 2  # lo manda empaquetado/instalador.iss, que busca la ventana TITULO
 
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
@@ -86,6 +87,8 @@ class SistemaWindows(Sistema):
             self.se_suspende.emit()
         elif mensaje == WM_ABRIR:
             self.abrir.emit()
+        elif mensaje == WM_CERRAR:
+            self.cerrar.emit()
         else:
             return False
         return True

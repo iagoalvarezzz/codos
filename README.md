@@ -8,7 +8,7 @@ Aplicación de Windows para hincar los codos. Estudias en bloques, tú decides c
   <img src="docs/diario.png" width="260" alt="Diario de la semana con una barra por día">
 </p>
 
-**[Descargar la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest)**
+**[Instalarla](#instalarla)** · [Todas las versiones](https://github.com/iagoalvarezzz/temporizador-concentracion/releases)
 
 Las capturas llevan datos de ejemplo.
 
@@ -78,17 +78,25 @@ Es un obstáculo, no un candado. Siempre puedes apagar el PC o terminar la aplic
 
 Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. Lo que ya has estudiado sigue en el diario.
 
-## Probarla
+## Instalarla
 
-1. Entra en [la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest) y descarga `Codos-windows.zip`.
-2. Descomprime el zip entero y abre `Codos.exe`. No necesita Python.
-3. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
+Abre PowerShell desde el menú Inicio, pega esta línea y pulsa Intro:
 
-Para actualizarla, cierra la aplicación y descomprime la versión nueva en otra carpeta. Si prefieres usar la misma, cierra también Edge: mientras está abierto usa `Codos.exe` para comunicarse con ella y Windows no deja sustituirlo. Tus datos y la extensión se conservan.
+```powershell
+irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/main/instalar.ps1 | iex
+```
 
-Los datos están en `%LOCALAPPDATA%\Concentracion\concentracion.db`. Para hacer una copia de seguridad, cierra la aplicación y copia ese archivo.
+Descarga la última versión, la instala y abre Codos. Para actualizar, usa la misma línea.
 
-Hasta la versión 0.4.2 se llamaba Concentración. La carpeta de los datos conserva ese nombre para que no pierdas nada al actualizar. Si vienes de una de esas versiones, sal de ella antes de abrir `Codos.exe`: botón derecho en el icono junto al reloj y **Salir**. Después puedes borrar su carpeta, pero no la de los datos.
+Si prefieres no usar PowerShell, descarga `Codos-instalar.exe` de [la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest), ábrelo y pulsa **Instalar**: hace lo mismo. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
+
+- No pide permisos de administrador. Se instala en `%LOCALAPPDATA%\Programs\Codos` y aparece en el menú Inicio.
+- Al actualizar, Codos se cierra y se vuelve a abrir solo. Si hay una sesión en marcha, te pide que la termines antes.
+- Se quita desde **Configuración**, **Aplicaciones**. Tus datos se quedan.
+
+Los datos están en `%LOCALAPPDATA%\Concentracion\concentracion.db`. Para hacer una copia de seguridad, sal de la aplicación y copia ese archivo. La carpeta conserva el nombre que tenía Codos hasta la versión 0.4.2, para no perder nada al actualizar.
+
+Si usabas la versión en zip, al instalar se conservan tus datos y la conexión con Edge. Después puedes borrar la carpeta que descomprimiste. El zip sigue disponible para usarla sin instalar.
 
 ## Desarrollo
 
