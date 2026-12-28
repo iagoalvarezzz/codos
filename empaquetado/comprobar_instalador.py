@@ -74,11 +74,12 @@ copia.write_text(guion.replace(github, f"http://127.0.0.1:{servidor.server_port}
 
 def linea() -> str:
     """Lo último que dice al terminar."""
-    orden = f"Get-Content -Raw -Encoding UTF8 '{copia}' | iex"
+    utf8 = "[Console]::OutputEncoding = [Text.Encoding]::UTF8"
+    orden = f"{utf8}; Get-Content -Raw -Encoding UTF8 '{copia}' | iex"
     salida = subprocess.run(
         ["powershell", "-NoProfile", "-Command", orden], stdout=subprocess.PIPE, timeout=120
-    ).stdout.decode("cp850", "replace")
-    return salida.splitlines()[-1]
+    ).stdout
+    return salida.decode("utf-8").splitlines()[-1]
 
 
 # De cero. `comprobar.ps1` ha dejado la conexión con Edge activada.
