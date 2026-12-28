@@ -30,7 +30,7 @@ jobs:
           $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
           $clave = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\com.concentracion.puente"
           $a = Start-Process $vieja -PassThru; Start-Sleep 12; Stop-Process -Id $a.Id; $a.WaitForExit()
-          python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print([r[0] for r in c.execute('select sql from sqlite_master where name in (''asignatura'',''ajuste'')')]); c.execute('insert into asignatura (nombre) values (''Fisica'')'); c.execute('insert into ajuste (clave, valor) values (''edge'',''1'')'); c.commit()" $datos
+          python datos.py $datos poner
           Set-ItemProperty $run Concentracion "`"$vieja`" --oculta"
           $a = Start-Process $vieja -PassThru; Start-Sleep 10; $a.Refresh()
           Write-Output "ZZ vieja titulo: $($a.MainWindowTitle)"
@@ -45,12 +45,15 @@ jobs:
           $m = Get-Content "$carpeta\extension\manifest.json" -Raw -Encoding utf8 | ConvertFrom-Json
           Write-Output "ZZ extension: $($m.name) $($m.version)"
           Stop-Process -Id $b.Id; $b.WaitForExit()
-          python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print('ZZ asignaturas:', c.execute('select nombre from asignatura').fetchall(), 'edge:', c.execute('select valor from ajuste where clave=''edge''').fetchall())" $datos
+          python datos.py $datos
           Write-Output "ZZ carpeta Codos aparte: $(Test-Path "$env:LOCALAPPDATA\Codos")"
           Remove-ItemProperty $run Concentracion
           Remove-Item $carpeta -Recurse -Force
-      - run: ./empaquetado/comprobar.ps1
-      - run: pytest -q tests/test_edge.py
+      - if: always()
+        run: ./empaquetado/comprobar.ps1
+      - if: always()
+        run: pytest -q tests/test_edge.py
         env:
           CONCENTRACION_EXE: ${{ github.workspace }}\dist\Codos\Codos.exe
-      - run: pytest -q --deselect tests/test_edge.py
+      - if: always()
+        run: pytest -q --deselect tests/test_edge.py
