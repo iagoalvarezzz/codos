@@ -3,6 +3,7 @@
 python empaquetado/comprobar_instalador.py dist/Codos-instalar.exe
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -22,7 +23,10 @@ carpeta = Path(os.environ["LOCALAPPDATA"], "Programs", "Codos")
 programa = carpeta / "Codos.exe"
 acceso = Path(os.environ["APPDATA"], "Microsoft/Windows/Start Menu/Programs/Codos.lnk")
 datos = Path(os.environ["LOCALAPPDATA"], "Concentracion", "concentracion.db")
-FICHA = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{d350b393-5dbd-460f-9329-90896a3454fe}_is1"
+FICHA = (
+    r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+    r"\{d350b393-5dbd-460f-9329-90896a3454fe}_is1"
+)
 CALLADO = ["/VERYSILENT", "/SUPPRESSMSGBOXES"]
 
 
@@ -54,9 +58,7 @@ def instalar() -> int:
 
 def conectada() -> bool:
     manifiesto = valor(CLAVE_PUENTE)
-    return bool(manifiesto) and str(programa).replace("\\", r"\\") in Path(manifiesto).read_text(
-        "utf-8"
-    )
+    return bool(manifiesto) and json.loads(Path(manifiesto).read_bytes())["path"] == str(programa)
 
 
 # De cero. `comprobar.ps1` ha dejado la conexión con Edge activada.
