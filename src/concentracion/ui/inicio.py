@@ -5,6 +5,7 @@ from datetime import timedelta
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QLineEdit, QMenu, QPushButton, QVBoxLayout, QWidget
 
+from .. import NOMBRE
 from ..control import Control
 from ..dominio.plan import Paso, TipoPaso, planificar
 from ..edge.servidor import ServidorEdge
@@ -98,7 +99,7 @@ class Inicio(QWidget):
 
         hoja, caja = pagina()
         ajustes = boton("Ajustes", self.ajustes.emit, alto=40)
-        caja.addLayout(fila(frase("concentración", 20), None, ajustes))
+        caja.addLayout(fila(frase(NOMBRE.lower(), 20), None, ajustes))
         caja.addSpacing(8)
         caja.addWidget(desplazable(contenido), 1)
         caja.addSpacing(16)

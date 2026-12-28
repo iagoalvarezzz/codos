@@ -1,4 +1,4 @@
-# Temporizador de concentración para Windows
+# Codos, temporizador de estudio para Windows
 
 `SPEC.md` es la especificación original. `PLAN_FASE1.md` a `PLAN_FASE4.md` recogen las decisiones posteriores: donde difieran, manda el plan más reciente.
 
@@ -12,6 +12,7 @@ pytest -v
 
 ## Reglas
 
+- La aplicación se llama **Codos** (`NOMBRE`, en `src/concentracion/__init__.py`). Por dentro conserva `concentracion`, su nombre hasta la 0.4.2: el paquete, la carpeta de los datos, la base de datos, el arranque con Windows y el puente de Edge. No los cambies: quien ya la usa perdería sus datos o la conexión.
 - `src/concentracion/dominio/` es Python puro: sin Qt, sin Windows, sin SQLite y sin consultar la hora. El instante llega como argumento.
 - Las pruebas usan `RelojSimulado`. Ninguna espera tiempo real, salvo `tests/test_edge.py` y `tests/test_programas_windows.py`, que abren un navegador y programas de verdad.
 - Lo que es de Windows no se cierra nunca. Todo lo que enumere o cierre programas pasa por `es_del_sistema`.

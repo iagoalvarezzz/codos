@@ -21,16 +21,16 @@ jobs:
       - run: pytest -v -rs -s -o faulthandler_timeout=90 tests/test_windows.py tests/test_programas_windows.py
         env:
           QT_QPA_PLATFORM: windows
-      - run: pyinstaller --noconfirm --windowed --name Concentracion --icon empaquetado/icono.ico --collect-data concentracion empaquetado/arranque.py
+      - run: pyinstaller --noconfirm --windowed --name Codos --icon empaquetado/icono.ico --collect-data concentracion empaquetado/arranque.py
       - run: ./empaquetado/comprobar.ps1
       # Otra vez con Edge, ahora con el ejecutable haciendo de puente.
       - run: pytest -v tests/test_edge.py
         env:
-          CONCENTRACION_EXE: ${{ github.workspace }}\dist\Concentracion\Concentracion.exe
+          CONCENTRACION_EXE: ${{ github.workspace }}\dist\Codos\Codos.exe
       - uses: actions/upload-artifact@v7
         with:
-          name: Concentracion-windows
-          path: dist/Concentracion
+          name: Codos-windows
+          path: dist/Codos
           retention-days: 30
       - uses: actions/upload-artifact@v7
         if: always()
@@ -60,7 +60,7 @@ jobs:
             echo "$version ya está publicada"
             exit 0
           fi
-          gh run download "$GITHUB_RUN_ID" --name Concentracion-windows --dir Concentracion
-          test -f Concentracion/Concentracion.exe
-          zip -qr Concentracion-windows.zip Concentracion
-          gh release create "$version" Concentracion-windows.zip --target "$GITHUB_SHA" --title "Concentración ${version#v}" --notes "Descarga **Concentracion-windows.zip**, descomprímelo entero y abre **Concentracion.exe**. Si ya la usabas, ciérrala antes: tus datos se conservan."
+          gh run download "$GITHUB_RUN_ID" --name Codos-windows --dir Codos
+          test -f Codos/Codos.exe
+          zip -qr Codos-windows.zip Codos
+          gh release create "$version" Codos-windows.zip --target "$GITHUB_SHA" --title "Codos ${version#v}" --notes "Descarga **Codos-windows.zip**, descomprímelo entero y abre **Codos.exe**. Si ya la usabas, ciérrala antes: tus datos se conservan."

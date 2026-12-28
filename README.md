@@ -1,6 +1,6 @@
-# Temporizador de concentración
+# Codos
 
-Aplicación de Windows para estudiar en bloques. Tú decides cuándo empieza el descanso y el registro se queda en tu PC.
+Aplicación de Windows para hincar los codos. Estudias en bloques, tú decides cuándo empieza el descanso y el registro se queda en tu PC.
 
 <p>
   <img src="docs/inicio.png" width="260" alt="Pantalla de inicio: 4 h, 10 bloques, asignaturas y botón Empezar">
@@ -80,13 +80,15 @@ Para quitar una asignatura de la lista, pulsa sobre ella con el botón derecho. 
 
 ## Probarla
 
-1. Entra en [la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest) y descarga `Concentracion-windows.zip`.
-2. Descomprime el zip entero y abre `Concentracion.exe`. No necesita Python.
+1. Entra en [la última versión](https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest) y descarga `Codos-windows.zip`.
+2. Descomprime el zip entero y abre `Codos.exe`. No necesita Python.
 3. Como el programa no está firmado, Windows puede mostrar un aviso de SmartScreen: «Más información» y «Ejecutar de todas formas».
 
-Para actualizarla, cierra la aplicación y descomprime la versión nueva en otra carpeta. Si prefieres usar la misma, cierra también Edge: mientras está abierto usa `Concentracion.exe` para comunicarse con ella y Windows no deja sustituirlo. Tus datos y la extensión se conservan.
+Para actualizarla, cierra la aplicación y descomprime la versión nueva en otra carpeta. Si prefieres usar la misma, cierra también Edge: mientras está abierto usa `Codos.exe` para comunicarse con ella y Windows no deja sustituirlo. Tus datos y la extensión se conservan.
 
 Los datos están en `%LOCALAPPDATA%\Concentracion\concentracion.db`. Para hacer una copia de seguridad, cierra la aplicación y copia ese archivo.
+
+Hasta la versión 0.4.2 se llamaba Concentración. La carpeta de los datos conserva ese nombre para que no pierdas nada al actualizar. Si vienes de una de esas versiones, sal de ella antes de abrir `Codos.exe`: botón derecho en el icono junto al reloj y **Salir**. Después puedes borrar su carpeta, pero no la de los datos.
 
 ## Desarrollo
 
