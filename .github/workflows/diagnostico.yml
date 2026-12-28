@@ -4,34 +4,41 @@ on:
 permissions:
   contents: read
 jobs:
-  linea:
+  diagnostico:
     runs-on: windows-latest
     continue-on-error: true
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: guion nuevo, con las versiones publicadas
-        shell: pwsh
-        run: |
-          function Desinstala { & "$env:LOCALAPPDATA\Programs\Codos\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES; Start-Sleep 8 }
-          foreach ($ps in "powershell", "pwsh") {
-            $nuevo = "Get-Content -Raw -Encoding UTF8 instalar.ps1 | iex"
-            & $ps -NoProfile -Command $nuevo 2>&1 | % { "ZZ $ps nuevo > $_" }
-            Start-Sleep 4
-            & $ps -NoProfile -Command $nuevo 2>&1 | % { "ZZ $ps repetir > $_" }
-            Start-Sleep 4; Desinstala
-            irm https://github.com/iagoalvarezzz/codos/releases/download/v0.7.0/Codos-instalar.exe -OutFile viejo.exe
-            Start-Process .\viejo.exe "/VERYSILENT" -PassThru | % { $null = $_.Handle; $_.WaitForExit() }
-            Start-Sleep 4
-            & $ps -NoProfile -Command $nuevo 2>&1 | % { "ZZ $ps desde 0.7.0 > $_" }
-            Start-Sleep 4; Desinstala
-          }
-      - name: pagina publicada
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -q -e ".[dev]"
+      - run: pyinstaller --noconfirm --windowed --name Codos --icon empaquetado/icono.ico --collect-data concentracion empaquetado/arranque.py
+      - run: |
+          $version = python -c "from concentracion.edge.instalar import version; print(version())"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" empaquetado\instalador.iss
+          Get-Item dist\Codos-instalar.exe | % { "ZZ instalador $($_.Length)" }
+      - run: ./empaquetado/comprobar.ps1
+      - run: python empaquetado/comprobar_instalador.py dist/Codos-instalar.exe
+      - name: a mano
         if: always()
-        shell: pwsh
         run: |
-          try { $r = Invoke-WebRequest https://iagoalvarezzz.github.io/codos -UseBasicParsing; "ZZ pagina $($r.StatusCode) $($r.Headers['Content-Type']) $($r.Content.Length)" } catch { "ZZ pagina $_" }
-          foreach ($ps in "powershell", "pwsh") {
-            & $ps -NoProfile -Command "irm https://iagoalvarezzz.github.io/codos | iex" 2>&1 | % { "ZZ $ps pagina > $_" }
-            Start-Sleep 4
-          }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $p = Start-Process dist\Codos-instalar.exe -PassThru
+          foreach ($i in 1..24) {
+            $a = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object System.Drawing.Bitmap $a.Width, $a.Height
+            [System.Drawing.Graphics]::FromImage($b).CopyFromScreen($a.Location, [System.Drawing.Point]::Empty, $a.Size); $b.Save("$PWD\foto$('{0:d2}' -f $i).png"); Start-Sleep -Milliseconds 500 }
+          Write-Output "ZZ a mano termina solo: $($p.HasExited)"
+      - run: pytest -q
+      - run: pytest -q -rs tests/test_windows.py tests/test_programas_windows.py
+        env:
+          QT_QPA_PLATFORM: windows
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fotos
+          path: foto*.png
+          retention-days: 1

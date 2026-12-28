@@ -114,6 +114,7 @@ esperar(conectada, "Codos abierto tras la línea de PowerShell")
 assert not abiertos() & antes
 dice = linea()
 assert f"tienes la {version()}" in dice, dice
+esperar(conectada, "Codos abierto tras repetir la línea")
 print("La línea de PowerShell lo pone al día")
 
 # Desinstalar: se va el programa y se quedan los datos.
