@@ -1,6 +1,8 @@
-<# Esta página también es un guion de PowerShell: «irm https://iagoalvarezzz.github.io/codos | iex».
-   PowerShell se salta lo que hay entre estas marcas y ejecuta la penúltima línea.
-   El navegador hace lo contrario: enseña la página y se salta esa línea.
+<# <!--
+Esta página también es un guion de PowerShell: «irm https://iagoalvarezzz.github.io/codos | iex».
+PowerShell se salta todo hasta el final de la página y ejecuta la penúltima línea.
+El navegador hace lo contrario: enseña la página y se salta esa línea.
+-->
 <!doctype html>
 <html lang="es">
 <head>
@@ -15,7 +17,7 @@
   * { box-sizing: border-box; margin: 0; }
   body {
     min-height: 100vh; padding: clamp(24px, 8vw, 120px); background: #ffe500; color: #0d0d0d;
-    font-size: 0; /* esconde el texto de arriba */
+    font-size: 0; /* esconde la marca con la que empieza el archivo */
   }
   main { max-width: 860px; font: 500 18px/1.5 "Inter", sans-serif; }
   h1 { font: 900 clamp(56px, 14vw, 150px) / 1 "Unbounded", sans-serif; letter-spacing: -0.05em; }
