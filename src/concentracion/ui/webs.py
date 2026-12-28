@@ -4,6 +4,7 @@ from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QLineEdit, QVBoxLayout, QWidget
 
+from .. import NOMBRE
 from ..control import Control
 from ..dominio.bloqueo import mostrar_web
 from ..edge.servidor import ServidorEdge
@@ -167,7 +168,7 @@ class Webs(QWidget):
         if conectado and not self._edge.inprivate:
             aviso = (
                 "En InPrivate no bloquea. En edge://extensions, entra en los detalles de "
-                "Concentración y activa «Permitir en InPrivate»."
+                f"{NOMBRE} y activa «Permitir en InPrivate»."
             )
         elif not conectado and not self._guia:
             aviso = "Si ya lo conectaste, abre Edge y espera medio minuto."
@@ -199,7 +200,7 @@ class Webs(QWidget):
             (f"1. Pega {EXTENSIONES} en la barra de direcciones de Edge.", copiar_direccion),
             ("2. Activa «Modo de desarrollador» y pulsa «Cargar desempaquetado».", None),
             ("3. En la ventana que se abre, pega la carpeta y acepta.", copiar_carpeta),
-            ("4. En los detalles de Concentración, activa «Permitir en InPrivate».", None),
+            (f"4. En los detalles de {NOMBRE}, activa «Permitir en InPrivate».", None),
         ):
             linea = fila(parrafo(contenido), *([pieza] if pieza else []))
             linea.setStretch(0, 1)

@@ -75,6 +75,8 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Mini contador detrás de otro programa (0.4.2).** Solo salía al minimizar o cerrar la ventana. Ahora sale también si cambias a otro programa con Alt+Tab o abres uno encima. La aplicación mira cinco puntos de la zona donde está el tiempo y basta con que otro programa tape uno. Si el otro programa queda al lado y el tiempo se sigue viendo, no sale.
 
+**Nombre (0.5.0).** La aplicación pasa a llamarse **Codos**, por «hincar los codos». Cambia lo que se ve: las ventanas, el ejecutable, la extensión y la descarga. Los datos, el arranque con Windows y la conexión con Edge siguen usando el nombre antiguo por dentro, así que al actualizar no hay que configurar nada otra vez.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

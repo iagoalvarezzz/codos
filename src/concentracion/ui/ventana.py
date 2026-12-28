@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import NOMBRE
 from ..control import Control
 from ..datos.almacen import Resultado, SesionInterrumpida
 from ..dominio.motor import Estado
@@ -52,7 +53,7 @@ class Ventana(QMainWindow):
         self.control = control
         self.sistema = sistema or Sistema()
         self.edge = edge or ServidorEdge(control.ahora)
-        self.setWindowTitle("Concentración")
+        self.setWindowTitle(NOMBRE)
         self._iconos = {n: QIcon(str(RECURSOS / f"icono{n}.png")) for n in ("", "_estudio")}
         self.setWindowIcon(self._iconos[""])
         self.setStyleSheet(hoja())
@@ -276,7 +277,7 @@ class Ventana(QMainWindow):
         self.bandeja.setIcon(self._iconos["_estudio" if negro else ""])
         tiempo = marcha.contador.text()
         resumen = f"{self.control.asignatura}: {marcha.rotulo.lower()}, {tiempo}"
-        self.bandeja.setToolTip(resumen if estudiando else "Concentración")
+        self.bandeja.setToolTip(resumen if estudiando else NOMBRE)
 
         self.mini.poner(marcha.rotulo, tiempo, negro)
         hace_falta = estudiando and self.accion_mini.isChecked() and not self._reloj_a_la_vista()
@@ -331,7 +332,7 @@ class Ventana(QMainWindow):
 
     def _confirmar_salida(self) -> bool:
         pregunta = QMessageBox(self)
-        pregunta.setWindowTitle("Concentración")
+        pregunta.setWindowTitle(NOMBRE)
         pregunta.setText("Hay una sesión en marcha.")
         salir = pregunta.addButton("Terminar y salir", QMessageBox.ButtonRole.AcceptRole)
         seguir = pregunta.addButton("Seguir", QMessageBox.ButtonRole.RejectRole)

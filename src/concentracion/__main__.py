@@ -6,6 +6,7 @@ from contextlib import suppress
 from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from . import NOMBRE
 from .control import Control
 from .datos.almacen import Almacen
 from .datos.esquema import EsquemaMasNuevo
@@ -20,7 +21,7 @@ from .ui.ventana import Ventana
 
 def main() -> int:
     app = QApplication(sys.argv)
-    app.setApplicationName("Concentracion")
+    app.setApplicationName("Concentracion")  # la carpeta de los datos se llama así
     app.setStyle("Fusion")
     cargar_fuentes()
     app.setFont(texto())
@@ -35,7 +36,7 @@ def main() -> int:
     cerrojo.setStaleLockTime(0)
     if not cerrojo.tryLock(100):
         if not avisar_a_la_abierta():
-            QMessageBox.information(None, "Concentración", "La aplicación ya está abierta.")
+            QMessageBox.information(None, NOMBRE, "La aplicación ya está abierta.")
         return 0
 
     try:
@@ -43,7 +44,7 @@ def main() -> int:
     except EsquemaMasNuevo:
         QMessageBox.critical(
             None,
-            "Concentración",
+            NOMBRE,
             "Los datos son de una versión más nueva. Actualiza la aplicación para abrirlos.",
         )
         return 1

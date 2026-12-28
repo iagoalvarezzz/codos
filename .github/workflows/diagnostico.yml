@@ -7,7 +7,7 @@ jobs:
   diagnostico:
     runs-on: windows-latest
     continue-on-error: true
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -16,9 +16,41 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: python -m pip install -q -e ".[dev]"
-      - run: |
-          pytest -q --durations=6
-          pytest -q --durations=3 --deselect tests/test_edge.py
-          $env:QT_QPA_PLATFORM = "windows"
-          pytest -q --durations=3 -o faulthandler_timeout=90 tests/test_windows.py tests/test_programas_windows.py
-          exit 0
+      - run: pyinstaller --noconfirm --windowed --name Codos --icon empaquetado/icono.ico --collect-data concentracion empaquetado/arranque.py
+      - name: actualizar desde la 0.4.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.4.2 --pattern "*.zip" --dir vieja
+          Expand-Archive vieja\Concentracion-windows.zip vieja\app
+          $vieja = (Get-ChildItem vieja\app -Recurse -Filter Concentracion.exe | Select-Object -First 1).FullName
+          $nueva = "$PWD\dist\Codos\Codos.exe"
+          $carpeta = "$env:LOCALAPPDATA\Concentracion"
+          $datos = "$carpeta\concentracion.db"
+          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+          $clave = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\com.concentracion.puente"
+          $a = Start-Process $vieja -PassThru; Start-Sleep 12; Stop-Process -Id $a.Id; $a.WaitForExit()
+          python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print([r[0] for r in c.execute('select sql from sqlite_master where name in (''asignatura'',''ajuste'')')]); c.execute('insert into asignatura (nombre) values (''Fisica'')'); c.execute('insert into ajuste (clave, valor) values (''edge'',''1'')'); c.commit()" $datos
+          Set-ItemProperty $run Concentracion "`"$vieja`" --oculta"
+          $a = Start-Process $vieja -PassThru; Start-Sleep 10; $a.Refresh()
+          Write-Output "ZZ vieja titulo: $($a.MainWindowTitle)"
+          Write-Output "ZZ vieja puente: $((Get-Content (Get-ItemPropertyValue $clave '(default)') -Raw | ConvertFrom-Json).path)"
+          $b = Start-Process $nueva -PassThru; $salio = $b.WaitForExit(15000)
+          Write-Output "ZZ con la vieja abierta, la nueva termina: $salio codigo $($b.ExitCode); la vieja sigue: $(-not $a.HasExited)"
+          Stop-Process -Id $a.Id; $a.WaitForExit()
+          $b = Start-Process $nueva -PassThru; Start-Sleep 12; $b.Refresh()
+          Write-Output "ZZ nueva titulo: $($b.MainWindowTitle) viva: $(-not $b.HasExited)"
+          Write-Output "ZZ arranque: $(Get-ItemPropertyValue $run Concentracion)"
+          Write-Output "ZZ puente: $((Get-Content (Get-ItemPropertyValue $clave '(default)') -Raw | ConvertFrom-Json).path)"
+          $m = Get-Content "$carpeta\extension\manifest.json" -Raw -Encoding utf8 | ConvertFrom-Json
+          Write-Output "ZZ extension: $($m.name) $($m.version)"
+          Stop-Process -Id $b.Id; $b.WaitForExit()
+          python -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print('ZZ asignaturas:', c.execute('select nombre from asignatura').fetchall(), 'edge:', c.execute('select valor from ajuste where clave=''edge''').fetchall())" $datos
+          Write-Output "ZZ carpeta Codos aparte: $(Test-Path "$env:LOCALAPPDATA\Codos")"
+          Remove-ItemProperty $run Concentracion
+          Remove-Item $carpeta -Recurse -Force
+      - run: ./empaquetado/comprobar.ps1
+      - run: pytest -q tests/test_edge.py
+        env:
+          CONCENTRACION_EXE: ${{ github.workspace }}\dist\Codos\Codos.exe
+      - run: pytest -q --deselect tests/test_edge.py

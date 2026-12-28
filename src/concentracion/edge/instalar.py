@@ -5,6 +5,7 @@ import shutil
 from importlib.resources import as_file, files
 from pathlib import Path
 
+from .. import NOMBRE
 from . import ORIGEN, PUENTE
 
 LETRAS = ("inter_medium.ttf", "unbounded_black.ttf", "icono.png")
@@ -32,7 +33,7 @@ def escribir_manifiesto(carpeta: Path, programa: Path) -> Path:
     ruta = carpeta / f"{PUENTE}.json"
     contenido = {
         "name": PUENTE,
-        "description": "Conecta la extensión con el temporizador de concentración",
+        "description": f"Conecta la extensión con {NOMBRE}",
         "path": str(programa),
         "type": "stdio",
         "allowed_origins": [ORIGEN],

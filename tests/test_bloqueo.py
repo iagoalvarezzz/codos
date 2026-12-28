@@ -12,6 +12,7 @@ from PySide6.QtGui import QGuiApplication
 
 from ayudas import m
 from banco import Banco
+from concentracion import NOMBRE
 from concentracion.datos.almacen import Almacen
 from concentracion.datos.esquema import MIGRACIONES, migrar
 from concentracion.dominio.bloqueo import Bloqueo, leer_web, mostrar_web
@@ -287,6 +288,7 @@ def test_archivos_para_edge(tmp_path):
     # Con la misma versión en los dos sitios, la aplicación sabe cuándo hay que recargarla.
     proyecto = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
     assert manifiesto["version"] == version() == tomllib.loads(proyecto)["project"]["version"]
+    assert manifiesto["name"] == NOMBRE
     # El identificador que Edge calcula con la clave es el que se deja entrar en el puente.
     resumen = hashlib.sha256(base64.b64decode(manifiesto["key"])).hexdigest()[:32]
     assert "".join(chr(ord("a") + int(c, 16)) for c in resumen) == EXTENSION
@@ -294,6 +296,6 @@ def test_archivos_para_edge(tmp_path):
         assert (extension / nombre).exists()
     # La extensión no puede leer ni cambiar el contenido de las páginas.
     assert "host_permissions" not in manifiesto and "content_scripts" not in manifiesto
-    ruta = escribir_manifiesto(tmp_path, tmp_path / "Concentracion.exe")
+    ruta = escribir_manifiesto(tmp_path, tmp_path / "Codos.exe")
     contenido = json.loads(ruta.read_text(encoding="utf-8"))
     assert contenido["name"] == PUENTE and contenido["allowed_origins"] == [ORIGEN]
