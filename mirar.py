@@ -13,7 +13,7 @@ def lanzar(nombre, tope, cada, *orden):
     t0 = time.monotonic(); p = subprocess.Popen([sys.argv[1], *orden]); n = 0; ultimo = None
     while p.poll() is None and time.monotonic() - t0 < tope:
         app.processEvents()
-        h = hashlib.md5(pantalla.grabWindow(0).toImage().constBits()).hexdigest()
+        im = pantalla.grabWindow(0).toImage(); h = hashlib.md5(bytes(im.constBits())).hexdigest()
         if h != ultimo and time.monotonic() - t0 > n * cada: foto(f"{nombre}{n}"); n += 1
         ultimo = h; time.sleep(.05)
     print(f"ZZ {nombre}: codigo {p.poll()} en {time.monotonic() - t0:.1f} s", flush=True)
