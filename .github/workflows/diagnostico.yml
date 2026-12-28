@@ -4,17 +4,34 @@ on:
 permissions:
   contents: read
 jobs:
-  diagnostico:
+  linea:
     runs-on: windows-latest
     continue-on-error: true
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - shell: pwsh
+      - name: guion nuevo, con las versiones publicadas
+        shell: pwsh
         run: |
-          $s = Start-Process python "-m http.server 8123" -PassThru; Start-Sleep 3
+          function Desinstala { & "$env:LOCALAPPDATA\Programs\Codos\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES; Start-Sleep 8 }
           foreach ($ps in "powershell", "pwsh") {
-            & $ps -NoProfile -Command "irm http://127.0.0.1:8123/docs | iex" 2>&1 | % { "ZZ $ps > $_" }
-            Start-Sleep 5; $p = @(Get-Process Codos -ErrorAction SilentlyContinue); "ZZ $ps abiertos $($p.Count) id $($p.Id)"
+            $nuevo = "Get-Content -Raw -Encoding UTF8 instalar.ps1 | iex"
+            & $ps -NoProfile -Command $nuevo 2>&1 | % { "ZZ $ps nuevo > $_" }
+            Start-Sleep 4
+            & $ps -NoProfile -Command $nuevo 2>&1 | % { "ZZ $ps repetir > $_" }
+            Start-Sleep 4; Desinstala
+            irm https://github.com/iagoalvarezzz/codos/releases/download/v0.7.0/Codos-instalar.exe -OutFile viejo.exe
+            Start-Process .\viejo.exe "/VERYSILENT" -PassThru | % { $null = $_.Handle; $_.WaitForExit() }
+            Start-Sleep 4
+            & $ps -NoProfile -Command $nuevo 2>&1 | % { "ZZ $ps desde 0.7.0 > $_" }
+            Start-Sleep 4; Desinstala
           }
-          Stop-Process -Id $s.Id
+      - name: pagina publicada
+        if: always()
+        shell: pwsh
+        run: |
+          try { $r = Invoke-WebRequest https://iagoalvarezzz.github.io/codos -UseBasicParsing; "ZZ pagina $($r.StatusCode) $($r.Headers['Content-Type']) $($r.Content.Length)" } catch { "ZZ pagina $_" }
+          foreach ($ps in "powershell", "pwsh") {
+            & $ps -NoProfile -Command "irm https://iagoalvarezzz.github.io/codos | iex" 2>&1 | % { "ZZ $ps pagina > $_" }
+            Start-Sleep 4
+          }

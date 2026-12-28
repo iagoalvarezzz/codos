@@ -1,11 +1,15 @@
 # Instala Codos o lo pone al día. En PowerShell:
-#   irm https://raw.githubusercontent.com/iagoalvarezzz/temporizador-concentracion/main/instalar.ps1 | iex
+#   irm https://iagoalvarezzz.github.io/codos | iex
 & {
     $ErrorActionPreference = "Stop"
     $ProgressPreference = "SilentlyContinue"  # con la barra, PowerShell descarga mucho más despacio
-    $origen = "https://github.com/iagoalvarezzz/temporizador-concentracion/releases/latest/download"
+    $origen = "https://github.com/iagoalvarezzz/codos/releases/latest/download"
     $instalador = Join-Path $env:TEMP "Codos-instalar.exe"
+    # La escribe el instalador. Quien use el zip no la tiene: para Windows, no está instalado.
+    $ficha = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{d350b393-5dbd-460f-9329-90896a3454fe}_is1"
+    function Version { (Get-ItemProperty $ficha -ErrorAction SilentlyContinue).DisplayVersion }
 
+    $antes = Version
     Write-Host "Descargando Codos..."
     Invoke-WebRequest "$origen/Codos-instalar.exe" -OutFile $instalador -UseBasicParsing
     Write-Host "Instalando..."
@@ -16,7 +20,14 @@
     Remove-Item $instalador -ErrorAction SilentlyContinue
     if ($proceso.ExitCode) {
         Write-Host "No se ha instalado (código $($proceso.ExitCode)). Lo que tenías sigue igual."
+        return
+    }
+    $ahora = Version
+    if (-not $antes) {
+        Write-Host "Listo. Codos $ahora está instalado. Lo tienes en el menú Inicio."
+    } elseif ($antes -ne $ahora) {
+        Write-Host "Listo. Codos se ha actualizado de la $antes a la $ahora."
     } else {
-        Write-Host "Listo. Codos está en el menú Inicio."
+        Write-Host "Codos ya estaba al día: tienes la $ahora, la última versión."
     }
 }
