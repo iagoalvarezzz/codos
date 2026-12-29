@@ -4,26 +4,21 @@ on:
 permissions:
   contents: read
 jobs:
-  linea:
+  diagnostico:
     runs-on: windows-latest
     continue-on-error: true
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - shell: pwsh
-        run: |
-          # GitHub guarda copias de los archivos unos minutos: se espera a que sirva los nuevos.
-          foreach ($i in 1..50) {
-            $p = irm https://iagoalvarezzz.github.io/codos; $g = irm https://raw.githubusercontent.com/iagoalvarezzz/codos/main/instalar.ps1
-            if ($p -match "iagoalvarezzz/codos/main/instalar.ps1" -and $g -match "ya estaba al d") { "ZZ servido en la vuelta $i"; break }
-            Start-Sleep 10
-          }
-          $linea = "irm https://iagoalvarezzz.github.io/codos | iex"
-          foreach ($ps in "powershell", "pwsh") {
-            & $ps -NoProfile -Command $linea 2>&1 | % { "ZZ $ps nuevo > $_" }; Start-Sleep 4
-            & "$env:LOCALAPPDATA\Programs\Codos\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES; Start-Sleep 8
-            irm https://github.com/iagoalvarezzz/codos/releases/download/v0.7.0/Codos-instalar.exe -OutFile viejo.exe
-            Start-Process .\viejo.exe "/VERYSILENT" -PassThru | % { $null = $_.Handle; $_.WaitForExit() }; Start-Sleep 4
-            & $ps -NoProfile -Command $linea 2>&1 | % { "ZZ $ps desde 0.7.0 > $_" }; Start-Sleep 4
-            & $ps -NoProfile -Command $linea 2>&1 | % { "ZZ $ps repetir > $_" }; Start-Sleep 4
-            & "$env:LOCALAPPDATA\Programs\Codos\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES; Start-Sleep 8
-          }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -q -e ".[dev]"
+      - run: |
+          pytest -q --durations=6
+          pytest -q --durations=3 --deselect tests/test_edge.py
+          $env:QT_QPA_PLATFORM = "windows"
+          pytest -q --durations=3 -o faulthandler_timeout=90 tests/test_windows.py tests/test_programas_windows.py
+          exit 0

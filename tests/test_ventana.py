@@ -23,6 +23,47 @@ def fichas(inicio):
     return nombres, [p.accessibleName() for p in piezas if p.isChecked()]
 
 
+def test_volver_antes_guarda_el_descanso_y_se_ve(banco):
+    marcha = banco.ventana.marcha
+    banco.empezar("Física", "Tema 3", 120)
+    banco.pasar(m(50))
+    assert marcha.principal.text() == "Descansar 10 min"
+    marcha.principal.click()
+    banco.pasar(timedelta(minutes=5, seconds=50))
+    marcha.principal.click()  # «Volver ya» con 4 min 10 s por delante
+    assert marcha.detalle.text() == "Guardas 5 min de descanso"
+    assert marcha.principal.text() == "Seguir"
+    marcha.principal.click()
+    banco.pasar(m(25))
+    assert marcha.principal.text() == "Descansar 10 min"  # 5 que tocan + 5 guardados
+
+
+def test_lo_guardado_se_puede_gastar_a_mitad_de_bloque(banco):
+    v, marcha = banco.ventana, banco.ventana.marcha
+    banco.control.poner_web("youtube.com")
+    banco.empezar()
+    assert not marcha.principal.isVisible()  # sin minutos guardados no hay botón
+    banco.pasar(m(25))
+    marcha.principal.click()
+    banco.pasar(m(2))
+    marcha.principal.click()
+    marcha.principal.click()
+    banco.pasar(m(10))
+    assert (marcha.estado.text(), marcha.contador.text()) == ("BLOQUE 2", "15:00")
+    assert marcha.principal.text() == v.accion_principal.text() == "Descansar 3 min"
+    assert v.accion_principal.isVisible()
+    assert banco.edge.bloqueo.activo
+    marcha.principal.click()
+    assert (marcha.estado.text(), marcha.contador.text()) == ("DESCANSO", "03:00")
+    assert not banco.edge.bloqueo.activo
+    banco.pasar(m(3))
+    assert banco.edge.bloqueo.activo  # al acabarse, vuelve todo sin pulsar nada
+    assert (marcha.estado.text(), marcha.contador.text()) == ("VUELVE AL BLOQUE", "15:00")
+    marcha.principal.click()
+    assert (marcha.estado.text(), marcha.contador.text()) == ("BLOQUE 2", "15:00")
+    assert not marcha.principal.isVisible() and not v.accion_principal.isVisible()
+
+
 def test_sesion_completa_con_recorte(banco):
     v, marcha, cierre = banco.ventana, banco.ventana.marcha, banco.ventana.cierre
     assert not v.inicio.boton_empezar.isEnabled()

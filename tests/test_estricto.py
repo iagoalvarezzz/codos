@@ -101,6 +101,23 @@ def test_suspender_o_descansar_no_lo_salta(estricto, estado, minutos):
     assert estricto.pantalla is estricto.ventana.salida
 
 
+@pytest.mark.parametrize("vuelve", [False, True])
+def test_descansar_a_mitad_de_bloque_no_lo_salta(estricto, vuelve):
+    marcha = estricto.ventana.marcha
+    estricto.empezar()  # sin horas previstas, solo cuesta salir a mitad de bloque
+    estricto.pasar(m(25))
+    for _ in range(3):  # descansar, volver ya y seguir
+        marcha.principal.click()
+    assert estricto.control.cuesta_salir
+    estricto.pasar(m(5))
+    marcha.principal.click()
+    if vuelve:
+        marcha.principal.click()
+    assert estricto.control.motor.a_medias
+    marcha.boton_terminar.click()
+    assert estricto.pantalla is estricto.ventana.salida
+
+
 @pytest.mark.parametrize(("minutos", "estudio"), [(47, 47), (0, 25)])
 def test_a_tiempo_se_termina_sin_mas(estricto, minutos, estudio):
     """Con horas previstas, al cumplirlas. Sin ellas, al acabar el bloque."""

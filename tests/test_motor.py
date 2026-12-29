@@ -68,7 +68,7 @@ def test_descanso_largo_tras_cuatro_bloques(reloj):
         correr(motor, reloj, m(25))
         motor.descansar(reloj.ahora())
         descansos.append(motor.duracion_descanso / m(1))
-        motor.terminar_descanso(reloj.ahora())
+        correr(motor, reloj, motor.duracion_descanso)  # entero: volver antes lo guardaría
     assert descansos == [5, 5, 5, 15, 5]
 
 
@@ -271,6 +271,6 @@ def test_secuencias_aleatorias(pasos, objetivo):
     assert total_estudio(motor.tramos) == esperado
     for antes, despues in zip(motor.tramos, motor.tramos[1:], strict=False):
         assert antes.inicio < antes.fin <= despues.inicio
-        if antes.fin < despues.inicio:  # solo hay huecos entre un descanso y el bloque siguiente
+        if antes.fin < despues.inicio:  # solo hay huecos entre un descanso y un bloque
             assert despues.tipo is TipoTramo.BLOQUE
-            assert despues.bloque == antes.bloque + 1
+            assert despues.bloque in (antes.bloque, antes.bloque + 1)  # el mismo, si quedó a medias

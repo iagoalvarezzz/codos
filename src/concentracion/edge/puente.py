@@ -8,6 +8,7 @@ import argparse
 import os
 import sys
 import threading
+from typing import NoReturn
 
 from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalSocket
@@ -86,7 +87,7 @@ class Puente(QObject):
             self.terminado.emit()  # Edge ha cerrado la conexión
 
 
-def main() -> int:
+def main() -> NoReturn:
     opciones = argparse.ArgumentParser()
     opciones.add_argument("--canal", default=canal())
     # Edge añade el origen de la extensión y otros datos que no hacen falta.
@@ -102,8 +103,10 @@ def main() -> int:
     puente.terminado.connect(app.quit)
     # Ya dentro del bucle: si Edge cierra enseguida, el aviso no se pierde y el proceso acaba.
     QTimer.singleShot(0, puente.empezar)
-    return app.exec()
+    codigo = app.exec()
+    # El hilo que lee puede seguir dentro de Qt. Desmontarlo a la vez hacía fallar el cierre.
+    os._exit(codigo)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
