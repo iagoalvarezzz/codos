@@ -68,7 +68,7 @@ def test_descanso_largo_tras_cuatro_bloques(reloj):
         correr(motor, reloj, m(25))
         motor.descansar(reloj.ahora())
         descansos.append(motor.duracion_descanso / m(1))
-        motor.terminar_descanso(reloj.ahora())
+        correr(motor, reloj, motor.duracion_descanso)  # entero: volver antes lo guardaría
     assert descansos == [5, 5, 5, 15, 5]
 
 

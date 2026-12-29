@@ -18,7 +18,7 @@ Estado: las cuatro fases de la especificación están construidas. Reparte bloqu
 
 1. Elige cuánto quieres estudiar con − y +, o pulsa la cifra y escribe el tiempo: `47`, `1:30` o `2 h`. La aplicación reparte los descansos y calcula a qué hora terminas. Por debajo de 30 minutos, − lo deja en «Libre», sin límite.
 2. Toca la asignatura y pulsa **Empezar**. La ventana se pone negra mientras estudias.
-3. Al cumplirse el bloque suena un aviso y el tiempo sigue contando. Descansa cuando quieras: el descanso se alarga según lo que lleves.
+3. Al cumplirse el bloque suena un aviso y el tiempo sigue contando. Descansa cuando quieras: el descanso se alarga según lo que lleves. Si pulsas **Volver ya**, lo que te faltaba se guarda en minutos enteros, redondeando hacia arriba, y se suma al próximo descanso de esa sesión.
 4. No se puede pausar un bloque. Si te interrumpen o te despistas, al terminar puedes quitar esos minutos.
 5. En **Diario**, las flechas pasan de una semana a otra y al tocar una barra se ve ese día. **Exportar** guarda todo en un archivo CSV para Excel. Si pones un objetivo semanal en **Ajustes**, ahí ves cuánto te falta.
 

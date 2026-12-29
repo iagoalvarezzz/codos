@@ -85,6 +85,8 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Línea corta.** El repositorio pasa a llamarse `codos` y publica `docs/` con GitHub Pages. `docs/index.html` es a la vez la portada y un guion de PowerShell que ejecuta `instalar.ps1`, así que la línea queda en `irm https://iagoalvarezzz.github.io/codos | iex`. Al terminar distingue tres casos: instalado, actualizado (de qué versión a cuál) y ya al día. Los distingue por la versión que el instalador deja apuntada en Windows, mirada antes y después.
 
+**Descanso guardado (0.8.0).** Al pulsar **Volver ya**, lo que faltaba del descanso se guarda en minutos enteros, redondeando hacia arriba: con 4 min 10 s por delante se guardan 5. El próximo descanso suma lo guardado a lo que toque por lo trabajado, también si es el largo, y el tope de 20 minutos se aplica solo a la parte calculada. Si vuelves antes otra vez, se guarda lo que sobre de ese total. El botón ya muestra la suma («Descansar 10 min»), entre bloques se lee «Guardas 5 min para el próximo descanso» y la hora de terminar la cuenta. Dura lo que dura la sesión: al terminarla, lo guardado se pierde. No es estudio ni descanso hecho, así que no cambia los tramos ni el diario.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

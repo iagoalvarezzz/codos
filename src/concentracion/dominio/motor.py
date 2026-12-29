@@ -20,6 +20,15 @@ from .plan import (
 from .reloj import Instante
 from .tramos import ESTUDIO, TipoTramo, Tramo, total_estudio
 
+MINUTO = timedelta(minutes=1)
+
+
+def minutos_hacia_arriba(duracion: timedelta) -> timedelta:
+    """Minutos enteros, redondeando hacia arriba: 4 min 10 s son 5 min."""
+    if duracion <= CERO:
+        return CERO
+    return -(-duracion // MINUTO) * MINUTO
+
 
 class Estado(StrEnum):
     PREPARADO = "preparado"
@@ -72,6 +81,8 @@ class Motor:
         self._acumulado = dict.fromkeys(TipoTramo, CERO)
         self._trabajado = CERO
         self._avisos_extra = 0
+        # Lo que sobró de los descansos al pulsar «Volver ya», para el siguiente.
+        self.descanso_guardado = CERO
         self.cambiar_objetivo(objetivo)
 
     # Consultas
@@ -110,6 +121,11 @@ class Motor:
     def trabajado(self, ahora: Instante) -> timedelta:
         """Estudio desde el último descanso."""
         return self._trabajado + self._estudio_abierto(ahora)
+
+    def descanso_que_toca(self, ahora: Instante) -> timedelta:
+        """Lo que duraría el descanso si se pulsa «Descansar» ahora, con lo guardado."""
+        largo = self.ciclo >= self.config.bloques_por_ciclo
+        return duracion_descanso(self.config, self.trabajado(ahora), largo) + self.descanso_guardado
 
     def contador(self, ahora: Instante) -> timedelta:
         """Lo que falta de bloque o descanso, o lo que va de extra o de pausa."""
@@ -154,7 +170,14 @@ class Motor:
                 descanso = duracion_descanso(self.config, trabajado, largo)
                 pasos.append(Paso(TipoPaso.DESCANSO, descanso))
                 ciclo = 0 if largo else ciclo
-        return pasos + planificar(self.config, restante, ciclo)
+        pasos += planificar(self.config, restante, ciclo)
+        if estado is not Estado.DESCANSO and self.descanso_guardado > CERO:
+            # Lo guardado alarga el próximo descanso.
+            for i, paso in enumerate(pasos):
+                if paso.tipo is TipoPaso.DESCANSO:
+                    pasos[i] = Paso(TipoPaso.DESCANSO, paso.duracion + self.descanso_guardado)
+                    break
+        return pasos
 
     def fin_estimado(self, ahora: Instante) -> datetime | None:
         if self.objetivo is None or self.estado is Estado.CERRADA:
@@ -186,7 +209,9 @@ class Motor:
         self._exigir("descansar", Estado.EXTRA)
         fin = self._cerrar(ahora)
         largo = self.ciclo >= self.config.bloques_por_ciclo
-        self.duracion_descanso = duracion_descanso(self.config, self._trabajado, largo)
+        base = duracion_descanso(self.config, self._trabajado, largo)
+        self.duracion_descanso = base + self.descanso_guardado
+        self.descanso_guardado = CERO
         if largo:
             self.ciclo = 0
         self._trabajado = CERO
@@ -198,6 +223,9 @@ class Motor:
         if self.estado is not Estado.ENTRE_BLOQUES:
             self._exigir("terminar el descanso", Estado.DESCANSO)
             self._cerrar(ahora)
+            # Volver antes de tiempo guarda lo que faltaba para el siguiente descanso.
+            sobra = self.duracion_descanso - self._acumulado[TipoTramo.DESCANSO]
+            self.descanso_guardado += minutos_hacia_arriba(sobra)
             self.estado = Estado.ENTRE_BLOQUES
         return avisos
 

@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..control import Control
 from ..dominio.motor import Aviso, Estado
-from ..dominio.plan import duracion_bloque, duracion_descanso
+from ..dominio.plan import duracion_bloque
 from ..edge.servidor import ServidorEdge
 from .estilo import AMARILLO, TINTA, hoja
 from .notas import Notas
@@ -151,7 +151,12 @@ class Marcha(QWidget):
             else:
                 detalle = f"{largo(motor.trabajado(ahora))} sin descansar"
         elif estado is Estado.ENTRE_BLOQUES:
-            detalle = "Se acabó el descanso"
+            guardado = motor.descanso_guardado
+            detalle = (
+                f"Guardas {largo(guardado)} para el próximo descanso"
+                if guardado > timedelta(0)
+                else "Se acabó el descanso"
+            )
         elif estado is Estado.PAUSA:
             detalle = "El PC se suspendió"
         self.detalle.setText(detalle)
@@ -168,9 +173,7 @@ class Marcha(QWidget):
         self.progreso.setText(progreso)
 
         if estado is Estado.EXTRA:
-            es_largo = motor.ciclo >= config.bloques_por_ciclo
-            descanso = duracion_descanso(config, motor.trabajado(ahora), es_largo)
-            self.principal.setText(f"Descansar {largo(descanso)}")
+            self.principal.setText(f"Descansar {largo(motor.descanso_que_toca(ahora))}")
         elif estado is not Estado.BLOQUE:
             self.principal.setText(
                 {

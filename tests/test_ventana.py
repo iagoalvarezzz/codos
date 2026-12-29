@@ -23,6 +23,21 @@ def fichas(inicio):
     return nombres, [p.accessibleName() for p in piezas if p.isChecked()]
 
 
+def test_volver_antes_guarda_el_descanso_y_se_ve(banco):
+    marcha = banco.ventana.marcha
+    banco.empezar("Física", "Tema 3", 120)
+    banco.pasar(m(50))
+    assert marcha.principal.text() == "Descansar 10 min"
+    marcha.principal.click()
+    banco.pasar(timedelta(minutes=5, seconds=50))
+    marcha.principal.click()  # «Volver ya» con 4 min 10 s por delante
+    assert marcha.detalle.text() == "Guardas 5 min para el próximo descanso"
+    assert marcha.principal.text() == "Seguir"
+    marcha.principal.click()
+    banco.pasar(m(25))
+    assert marcha.principal.text() == "Descansar 10 min"  # 5 que tocan + 5 guardados
+
+
 def test_sesion_completa_con_recorte(banco):
     v, marcha, cierre = banco.ventana, banco.ventana.marcha, banco.ventana.cierre
     assert not v.inicio.boton_empezar.isEnabled()
