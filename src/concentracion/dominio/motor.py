@@ -81,8 +81,10 @@ class Motor:
         self._acumulado = dict.fromkeys(TipoTramo, CERO)
         self._trabajado = CERO
         self._avisos_extra = 0
-        # Lo que sobró de los descansos al pulsar «Volver ya», para el siguiente.
+        # Minutos enteros que sobraron de los descansos al pulsar «Volver ya».
         self.descanso_guardado = CERO
+        # Si el descanso en curso, o el que se acaba de terminar, ha interrumpido un bloque.
+        self.a_medias = False
         self.cambiar_objetivo(objetivo)
 
     # Consultas
@@ -116,21 +118,35 @@ class Motor:
         if self.objetivo is not None:
             return self.estudiado(ahora) < self.objetivo
         estado = self._antes_de_pausa if self.estado is Estado.PAUSA else self.estado
-        return estado is Estado.BLOQUE
+        return estado is Estado.BLOQUE or self.a_medias
 
     def trabajado(self, ahora: Instante) -> timedelta:
         """Estudio desde el último descanso."""
         return self._trabajado + self._estudio_abierto(ahora)
 
+    @property
+    def puede_descansar(self) -> bool:
+        """Con el bloque cumplido o, a mitad de uno, si hay minutos guardados."""
+        return self.estado is Estado.EXTRA or (
+            self.estado is Estado.BLOQUE and self.descanso_guardado > CERO
+        )
+
     def descanso_que_toca(self, ahora: Instante) -> timedelta:
         """Lo que duraría el descanso si se pulsa «Descansar» ahora, con lo guardado."""
+        if self.estado is Estado.BLOQUE:
+            return self.descanso_guardado
         largo = self.ciclo >= self.config.bloques_por_ciclo
         return duracion_descanso(self.config, self.trabajado(ahora), largo) + self.descanso_guardado
 
     def contador(self, ahora: Instante) -> timedelta:
-        """Lo que falta de bloque o descanso, o lo que va de extra o de pausa."""
+        """Lo que falta de bloque o descanso, o lo que va de extra o de pausa.
+
+        Entre bloques, lo que durará el siguiente o lo que falta del interrumpido.
+        """
         estado = self.estado
-        if estado is Estado.BLOQUE:
+        if estado is Estado.ENTRE_BLOQUES and not self.a_medias:
+            return duracion_bloque(self.config, self.restante(ahora))
+        if estado in (Estado.BLOQUE, Estado.ENTRE_BLOQUES):
             return max(self.duracion_bloque - self._llevado(TipoTramo.BLOQUE, ahora), CERO)
         if estado is Estado.DESCANSO:
             return max(self.duracion_descanso - self._llevado(TipoTramo.DESCANSO, ahora), CERO)
@@ -153,8 +169,9 @@ class Motor:
         if estado is Estado.DESCANSO:
             queda = self.duracion_descanso - self._llevado(TipoTramo.DESCANSO, ahora)
             pasos.append(Paso(TipoPaso.DESCANSO, max(queda, CERO)))
-        elif estado in (Estado.BLOQUE, Estado.EXTRA) and restante > CERO:
-            if estado is Estado.BLOQUE:
+        en_bloque = estado is Estado.BLOQUE or self.a_medias
+        if (en_bloque or estado is Estado.EXTRA) and restante > CERO:
+            if en_bloque:
                 queda = self.duracion_bloque - self._llevado(TipoTramo.BLOQUE, ahora)
                 queda = min(queda, restante)
                 ciclo += 1
@@ -193,28 +210,34 @@ class Motor:
         self._objetivo_avisado = False
 
     def empezar(self, ahora: Instante) -> list[Aviso]:
-        """Arranca el primer bloque, o el siguiente tras un descanso."""
+        """Arranca el primer bloque o, tras un descanso, el siguiente o el que quedó a medias."""
         avisos = self.actualizar(ahora)
         self._exigir("empezar", Estado.PREPARADO, Estado.ENTRE_BLOQUES)
-        self.bloque += 1
-        self.duracion_bloque = duracion_bloque(self.config, self.restante(ahora))
-        self._acumulado = dict.fromkeys(TipoTramo, CERO)
-        self._avisos_extra = 0
+        if not self.a_medias:
+            self.bloque += 1
+            self.duracion_bloque = duracion_bloque(self.config, self.restante(ahora))
+            self._acumulado = dict.fromkeys(TipoTramo, CERO)
+            self._avisos_extra = 0
+        self.a_medias = False
         inicio = max(ahora.utc, self.tramos[-1].fin) if self.tramos else ahora.utc
         self._abrir(Estado.BLOQUE, inicio, ahora)
         return avisos
 
     def descansar(self, ahora: Instante) -> list[Aviso]:
+        """Al cumplir el bloque, el descanso ganado. A mitad de uno, solo los minutos guardados."""
         avisos = self.actualizar(ahora)
-        self._exigir("descansar", Estado.EXTRA)
-        fin = self._cerrar(ahora)
-        largo = self.ciclo >= self.config.bloques_por_ciclo
-        base = duracion_descanso(self.config, self._trabajado, largo)
-        self.duracion_descanso = base + self.descanso_guardado
+        if not self.puede_descansar:
+            self._exigir("descansar", Estado.EXTRA)
+        self.duracion_descanso = self.descanso_que_toca(ahora)
         self.descanso_guardado = CERO
-        if largo:
-            self.ciclo = 0
-        self._trabajado = CERO
+        self.a_medias = self.estado is Estado.BLOQUE
+        fin = self._cerrar(ahora)
+        if not self.a_medias:
+            # A medias no se toca: lo trabajado aún tiene que dar su propio descanso.
+            if self.ciclo >= self.config.bloques_por_ciclo:
+                self.ciclo = 0
+            self._trabajado = CERO
+        self._acumulado[TipoTramo.DESCANSO] = CERO
         self._abrir(Estado.DESCANSO, fin, ahora)
         return avisos
 
@@ -223,9 +246,12 @@ class Motor:
         if self.estado is not Estado.ENTRE_BLOQUES:
             self._exigir("terminar el descanso", Estado.DESCANSO)
             self._cerrar(ahora)
-            # Volver antes de tiempo guarda lo que faltaba para el siguiente descanso.
+            # Volver antes de tiempo guarda lo que faltaba. A mitad de bloque, cada minuto
+            # empezado se gasta: redondeando hacia arriba se podría descansar sin fin.
             sobra = self.duracion_descanso - self._acumulado[TipoTramo.DESCANSO]
-            self.descanso_guardado += minutos_hacia_arriba(sobra)
+            self.descanso_guardado = (
+                sobra // MINUTO * MINUTO if self.a_medias else minutos_hacia_arriba(sobra)
+            )
             self.estado = Estado.ENTRE_BLOQUES
         return avisos
 

@@ -7,7 +7,6 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..control import Control
 from ..dominio.motor import Aviso, Estado
-from ..dominio.plan import duracion_bloque
 from ..edge.servidor import ServidorEdge
 from .estilo import AMARILLO, TINTA, hoja
 from .notas import Notas
@@ -29,7 +28,6 @@ EN_EL_DESCANSO = (
     "Levántate y asómate a la ventana",
 )
 PRINCIPAL = {
-    Estado.EXTRA: "descansar",
     Estado.DESCANSO: "terminar_descanso",
     Estado.ENTRE_BLOQUES: "empezar",
     Estado.PAUSA: "reanudar",
@@ -114,7 +112,8 @@ class Marcha(QWidget):
 
     def hacer_principal(self) -> None:
         """Lo que haría el botón macizo: descansar, volver, seguir o reanudar."""
-        if accion := PRINCIPAL.get(self._control.motor.estado):
+        motor = self._control.motor
+        if accion := "descansar" if motor.puede_descansar else PRINCIPAL.get(motor.estado):
             self.accion(accion)
 
     def _atender(self, avisos: list[Aviso], avisar: bool = True) -> None:
@@ -126,7 +125,6 @@ class Marcha(QWidget):
         motor, ahora = self._control.motor, self._control.ahora()
         estado, config = motor.estado, motor.config
         restante = motor.restante(ahora)
-        siguiente = duracion_bloque(config, restante)
         estudiando = estado in (Estado.BLOQUE, Estado.EXTRA)
         self._tema(negro=estudiando)
 
@@ -135,12 +133,11 @@ class Marcha(QWidget):
             self.notas.mostrar()
             self.notas.setVisible(estado in (Estado.DESCANSO, Estado.ENTRE_BLOQUES))
         self.rotulo = ROTULOS.get(estado, f"Bloque {motor.bloque}")
+        if estado is Estado.ENTRE_BLOQUES and motor.a_medias:
+            self.rotulo = "Vuelve al bloque"
         self.estado.setText(self.rotulo.upper())
-        if estado is Estado.ENTRE_BLOQUES:
-            self.contador.setText(reloj(siguiente))
-        else:
-            atras = estado in (Estado.BLOQUE, Estado.DESCANSO)
-            self.contador.setText(reloj(motor.contador(ahora), hacia_arriba=atras))
+        atras = estado not in (Estado.EXTRA, Estado.PAUSA)
+        self.contador.setText(reloj(motor.contador(ahora), hacia_arriba=atras))
 
         detalle = ""
         if estado is Estado.EXTRA:
@@ -153,7 +150,7 @@ class Marcha(QWidget):
         elif estado is Estado.ENTRE_BLOQUES:
             guardado = motor.descanso_guardado
             detalle = (
-                f"Guardas {largo(guardado)} para el próximo descanso"
+                f"Guardas {largo(guardado)} de descanso"
                 if guardado > timedelta(0)
                 else "Se acabó el descanso"
             )
@@ -172,7 +169,7 @@ class Marcha(QWidget):
                 progreso += f" · terminas a las {hora(motor.fin_estimado(ahora))}"
         self.progreso.setText(progreso)
 
-        if estado is Estado.EXTRA:
+        if motor.puede_descansar:
             self.principal.setText(f"Descansar {largo(motor.descanso_que_toca(ahora))}")
         elif estado is not Estado.BLOQUE:
             self.principal.setText(
@@ -182,7 +179,7 @@ class Marcha(QWidget):
                     Estado.PAUSA: "Reanudar",
                 }[estado]
             )
-        self.principal.setVisible(estado in PRINCIPAL)
+        self.principal.setVisible(motor.puede_descansar or estado in PRINCIPAL)
         self.pintar_webs()
         self.programas.setText(estado_programas(self._control.reglas_ahora()))
         self.pintada.emit()

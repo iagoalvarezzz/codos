@@ -87,6 +87,10 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Descanso guardado (0.8.0).** Al pulsar **Volver ya**, lo que faltaba del descanso se guarda en minutos enteros, redondeando hacia arriba: con 4 min 10 s por delante se guardan 5. El próximo descanso suma lo guardado a lo que toque por lo trabajado, también si es el largo, y el tope de 20 minutos se aplica solo a la parte calculada. Si vuelves antes otra vez, se guarda lo que sobre de ese total. El botón ya muestra la suma («Descansar 10 min»), entre bloques se lee «Guardas 5 min para el próximo descanso» y la hora de terminar la cuenta. Dura lo que dura la sesión: al terminarla, lo guardado se pierde. No es estudio ni descanso hecho, así que no cambia los tramos ni el diario.
 
+**Descanso a mitad de bloque (0.9.0).** Los minutos guardados se pueden gastar también a mitad de bloque. **Descansar** sale en ese momento solo si hay alguno, y ofrece solo los guardados. Al volver, el bloque sigue donde estaba, con el mismo número, y lo trabajado sigue contando para su propio descanso. Tampoco acerca el descanso largo ni permite saltarse el modo estricto. Al volver antes de uno de estos descansos se redondea hacia abajo, es decir, cada minuto empezado se gasta: hacia arriba bastaría con volver a los 59 segundos para descansar sin fin. Entre bloques se lee ahora «Guardas 5 min de descanso».
+
+**Cierre del puente de Edge (0.9.0).** Al acabar podía fallar porque el hilo que lee de Edge seguía dentro de Qt mientras se desmontaba: 15 de 1.200 veces en Linux. Ahora termina sin desmontar nada, y ninguna de 1.200.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

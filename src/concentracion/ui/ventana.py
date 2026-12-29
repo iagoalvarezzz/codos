@@ -27,7 +27,7 @@ from .cierre import Cierre
 from .diario import Diario
 from .estilo import RECURSOS, hoja
 from .inicio import Inicio
-from .marcha import PRINCIPAL, Marcha
+from .marcha import Marcha
 from .mini import Mini
 from .notas import NotaRapida
 from .programas import Programas
@@ -269,7 +269,7 @@ class Ventana(QMainWindow):
         marcha, estudiando = self.marcha, self._estudiando
         estado = self.control.motor.estado if estudiando else None
         negro = estado in (Estado.BLOQUE, Estado.EXTRA)
-        self.accion_principal.setVisible(estado in PRINCIPAL)
+        self.accion_principal.setVisible(estudiando and not marcha.principal.isHidden())
         self.accion_principal.setText(marcha.principal.text())
 
         self.bandeja.setIcon(self._iconos["_estudio" if negro else ""])

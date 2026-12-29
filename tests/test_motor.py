@@ -271,6 +271,6 @@ def test_secuencias_aleatorias(pasos, objetivo):
     assert total_estudio(motor.tramos) == esperado
     for antes, despues in zip(motor.tramos, motor.tramos[1:], strict=False):
         assert antes.inicio < antes.fin <= despues.inicio
-        if antes.fin < despues.inicio:  # solo hay huecos entre un descanso y el bloque siguiente
+        if antes.fin < despues.inicio:  # solo hay huecos entre un descanso y un bloque
             assert despues.tipo is TipoTramo.BLOQUE
-            assert despues.bloque == antes.bloque + 1
+            assert despues.bloque in (antes.bloque, antes.bloque + 1)  # el mismo, si quedó a medias
