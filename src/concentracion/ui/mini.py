@@ -32,6 +32,7 @@ DEPRISA_MS, DESPACIO_MS = 40, 100
 # desplegar no lo mueve ni un píxel. Lo transparente deja pasar el ratón a lo de debajo.
 CENTRO = QPoint(ANCHO - EXTREMO, EXTREMO)
 VENTANA = QSize(2 * CENTRO.x(), 2 * CENTRO.y())
+ZONA_ESPIRAL = QRect(CENTRO.x() - 22, CENTRO.y() - 22, 44, 44)
 
 
 class Mini(QWidget):
@@ -90,7 +91,7 @@ class Mini(QWidget):
         # Si el PC se ha parado un rato, sigue donde estaba en vez de dar un salto.
         self.espiral.avanzar(min(self._desde.restart() / 1000, 0.25))
         self._pulso.setInterval(DEPRISA_MS if self.espiral.en_marcha else DESPACIO_MS)
-        self.update()
+        self.update(ZONA_ESPIRAL)
 
     # Sitio
 
@@ -227,7 +228,7 @@ class Mini(QWidget):
 
     # Dibujo
 
-    def paintEvent(self, _evento) -> None:
+    def paintEvent(self, evento) -> None:
         fondo, tinta = (TINTA, AMARILLO) if self._negro else (AMARILLO, TINTA)
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -236,7 +237,9 @@ class Mini(QWidget):
         pintor.setBrush(QColor(0, 0, 0, 1))
         pintor.drawEllipse(CENTRO, AGARRE, AGARRE)
         if self._abierto:
-            self._pintar_cifras(pintor, fondo, tinta)
+            self._pintar_fondo(pintor, fondo, tinta)
+            if not ZONA_ESPIRAL.contains(evento.rect()):
+                self._pintar_cifras(pintor, tinta)
         if self._encima:
             pintor.setPen(Qt.PenStyle.NoPen)
             pintor.setBrush(QColor(tinta))
@@ -245,18 +248,24 @@ class Mini(QWidget):
         else:
             self.espiral.pintar(pintor, QPointF(CENTRO), fondo, tinta)
 
-    def _pintar_cifras(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+    def _pintar_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
         pintor.save()
         pintor.setOpacity(min(self._abierto * 8, 1))
         # El borde separa el contador del fondo sea cual sea el programa de debajo.
         pintor.setPen(QPen(QColor(tinta), 2))
         pintor.setBrush(QColor(fondo))
         marco = self._forma(self._abierto).adjusted(1, 1, -1, -1)
+        pintor.drawRoundedRect(marco, marco.height() / 2, marco.height() / 2)
+        pintor.restore()
+
+    def _pintar_cifras(self, pintor: QPainter, tinta: str) -> None:
+        pintor.save()
+        marco = self._forma(self._abierto).adjusted(1, 1, -1, -1)
         contorno = QPainterPath()
         contorno.addRoundedRect(marco, marco.height() / 2, marco.height() / 2)
-        pintor.drawPath(contorno)
         pintor.setClipPath(contorno)
         pintor.setOpacity(self._abierto**2)
+        pintor.setPen(QColor(tinta))
         x = 20 if self.a_la_izquierda else CENTRO.x() + PUNTO + 6
         ancho = CENTRO.x() - PUNTO - 26
         self._escribir(pintor, QRect(x, 9, ancho, 12), self._rotulo, 9, 104)

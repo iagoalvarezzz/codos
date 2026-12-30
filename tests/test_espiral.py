@@ -70,14 +70,27 @@ def test_en_el_tiempo_extra_sigue_sin_crecer_ni_parar(qapp):
 
 def test_la_punta_avanza_hacia_donde_crece(qapp):
     """Al revés parecería girar sin más, en vez de seguir formándose."""
-    creciendo = [espiral(p)._piezas()[1].boundingRect().center() for p in (0.99, 1)]
+
+    def punta(e):
+        """Dónde queda la punta ya girada: el punto con luz más alejado del centro."""
+        imagen = pintada(e)
+        claros = [
+            (x - LADO / 2, y - LADO / 2)
+            for x in range(LADO)
+            for y in range(LADO)
+            if imagen.pixelColor(x, y).lightness() > 200
+        ]
+        return max(claros, key=lambda p: p[0] ** 2 + p[1] ** 2)
+
+    creciendo = [punta(espiral(p)) for p in (0.9, 1)]
     e = espiral(1, sin_fin=True, segundos=5)
-    girando = [e._piezas()[1].boundingRect().center()]
-    e.avanzar(0.04)
-    girando.append(e._piezas()[1].boundingRect().center())
+    girando = [punta(e)]
+    for _ in range(25):
+        e.avanzar(0.04)
+    girando.append(punta(e))
 
     def sentido(antes, despues):
-        return antes.x() * despues.y() - antes.y() * despues.x()
+        return antes[0] * despues[1] - antes[1] * despues[0]
 
     assert sentido(*creciendo) > 0 and sentido(*girando) > 0
 
