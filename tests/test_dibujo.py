@@ -365,12 +365,11 @@ def test_se_estira_antes_de_engancharse_y_para_soltarlo_hay_que_tirar(
     izquierda, ancho = llevar(media + 70)
     assert izquierda == 0 and ancho > MARCO + 20
     # Aunque se quede así, sigue pintándose entero.
-    pintado = []
+    pedido = []
     with monkeypatch.context() as cambio:
-        cambio.setattr(type(mini), "paintEvent", lambda _, evento: pintado.append(evento.rect()))
+        cambio.setattr(mini, "update", lambda *zona: pedido.append(zona))
         mini._mover_figura()
-        qtbot.waitUntil(lambda: bool(pintado))
-    assert pintado[0] == mini.rect()
+    assert pedido[-1] == ()
     assert llevar(media + 90) == (90, MARCO)
     llevar(media + 40)
     qtbot.mouseRelease(mini, IZQUIERDO, pos=mini.CENTRO)

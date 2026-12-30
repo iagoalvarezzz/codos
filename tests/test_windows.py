@@ -26,7 +26,7 @@ from concentracion.control import MINI
 from concentracion.sistema import avisar_a_la_abierta, windows
 from concentracion.sistema.windows import SistemaWindows, kernel32, user32
 from concentracion.ui.estilo import TINTA
-from concentracion.ui.mini import MARCO
+from concentracion.ui.mini import MARCO, MiniDibujo
 from concentracion.ui.ventana import Ventana
 
 TECLA_ARRIBA = 0x0002
@@ -204,6 +204,11 @@ def es_de(ventana, x, y):
     return QWidget.find(encima) is ventana
 
 
+def asentado(mini):
+    """Si ha dejado de estirarse. La espiral no se estira."""
+    return not (isinstance(mini, MiniDibujo) and mini._goma.isActive())
+
+
 # Qué lleva puesto y, desde el centro de la figura, qué es del contador y qué de lo de debajo.
 CON_RELOJ = MARCO // 2 + 12
 FORMAS = [
@@ -245,6 +250,7 @@ def test_el_mini_con_el_raton_de_verdad(
         user32.SetCursorPos(x + (400 - x) * paso // 10, y + (300 - y) * paso // 10)
         qtbot.wait(20)
     boton(qtbot, RATON_SUBE)
+    qtbot.waitUntil(lambda: asentado(mini))
     x, y = centro()
     assert abs(x - 400) < 5 and abs(y - 300) < 5
     assert not v.isVisible()  # moverlo no es pulsarlo
@@ -265,6 +271,7 @@ def test_se_engancha_a_la_esquina_con_el_raton_de_verdad(banco, sistema, qtbot, 
     v.hide()
     qtbot.waitUntil(v.mini.isVisible)
     mini = v.mini
+    qtbot.waitUntil(lambda: es_de(mini, *mini.centro.toTuple()))
     pantalla = QGuiApplication.primaryScreen()
     zona = pantalla.availableGeometry()
     derecha, abajo = zona.x() + zona.width(), zona.y() + zona.height()
@@ -278,7 +285,7 @@ def test_se_engancha_a_la_esquina_con_el_raton_de_verdad(banco, sistema, qtbot, 
             user32.SetCursorPos(a + (x - a) * paso // 12, b + (y - b) * paso // 12)
             qtbot.wait(15)
         boton(qtbot, RATON_SUBE)
-        qtbot.waitUntil(lambda: not mini._goma.isActive())
+        qtbot.waitUntil(lambda: asentado(mini))
         qtbot.wait(100)
 
     def color(x, y):
