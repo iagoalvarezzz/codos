@@ -36,9 +36,9 @@ DETRAS_DE_MAS = {
     "bloques_por_ciclo": ("Descanso largo cada", [*range(1, 13)]),
     "aviso_extra_cada": ("Aviso en tiempo extra", [*range(5, 121, 5)]),
 }
+FIGURAS_MINI = {"dibujo": "Dibujo aleatorio", "espiral": "Espiral", "": "No mostrar"}
 # Cómo es el mini contador: clave, título y, si está puesto y si no, lo que pone y su botón.
 DEL_MINI = {
-    "mini_dibujo": ("Mini contador", ("Dibujo aleatorio", "Cambiar"), ("Espiral", "Cambiar")),
     "mini_relleno": (
         "Fondo del mini contador",
         ("Relleno", "Cambiar"),
@@ -98,15 +98,15 @@ class Ajustes(QWidget):
         self._caja.addWidget(self.mas)
         for clave, (titulo, valores) in DETRAS_DE_MAS.items():
             self._detras.append(self._linea_duracion(clave, titulo, valores))
+        self.figura_mini = boton("Cambiar", self._cambiar_figura_mini, alto=40)
+        lineas = [self._linea("figura_mini", "Mini contador", self.figura_mini, px=20)]
         self.del_mini: dict[str, QPushButton] = {}
-        lineas_mini = {}
         for clave, (titulo, _, _) in DEL_MINI.items():
-            pieza = boton("", lambda c=clave: self._alternar_del_mini(c), alto=40)
-            self.del_mini[clave] = pieza
-            lineas_mini[clave] = self._linea(clave, titulo, pieza, px=20)
-        self._linea_relleno = lineas_mini["mini_relleno"]
-        self._detras += lineas_mini.values()
-        self._de_todas += lineas_mini.values()
+            self.del_mini[clave] = boton("", lambda c=clave: self._alternar_del_mini(c), alto=40)
+            lineas.append(self._linea(clave, titulo, self.del_mini[clave], px=20))
+        _, self._linea_relleno, self._linea_reloj = lineas
+        self._detras += lineas
+        self._de_todas += lineas
         self._linea_arranque = self._linea("arranque", "Abrir con Windows", self.arranque, px=20)
         self._detras.append(self._linea_arranque)
         self._de_todas.append(self._linea_arranque)
@@ -138,6 +138,7 @@ class Ajustes(QWidget):
         estricto = control.estricto
         self.valores["estricto"].setText("Sí" if estricto else "No")
         self.estricto.setText("Quitar" if estricto else "Activar")
+        self.valores["figura_mini"].setText(FIGURAS_MINI[control.figura_mini])
         for clave, (_, puesto, quitado) in DEL_MINI.items():
             valor, accion = puesto if control.del_mini(clave) else quitado
             self.valores[clave].setText(valor)
@@ -155,8 +156,11 @@ class Ajustes(QWidget):
             linea.setHidden(oculta)
         if not self._sistema.hay_arranque:
             self._linea_arranque.hide()
-        if not self._control.del_mini("mini_dibujo"):
+        figura = self._control.figura_mini
+        if figura != "dibujo":
             self._linea_relleno.hide()  # la espiral se ve bien sin fondo desde el principio
+        if not figura:
+            self._linea_reloj.hide()
         self._linea_perfil.setVisible(propios)
 
     def _ver_mas(self, todo: bool) -> None:
@@ -262,6 +266,11 @@ class Ajustes(QWidget):
 
     def _alternar_estricto(self) -> None:
         self._control.estricto = not self._control.estricto
+        self._pintar()
+
+    def _cambiar_figura_mini(self) -> None:
+        self._control.cambiar_figura_mini()
+        self.mini.emit()
         self._pintar()
 
     def _alternar_del_mini(self, clave: str) -> None:

@@ -18,8 +18,8 @@ from concentracion.ui.ventana import Ventana
 def con_bandeja(banco):
     """Con la espiral y el tiempo. Como viene de fábrica, en test_dibujo.py."""
     banco.ventana.hay_bandeja = True
-    for clave in ("mini_dibujo", "mini_reloj"):
-        banco.ventana.ajustes.del_mini[clave].click()
+    banco.ventana.ajustes.figura_mini.click()
+    banco.ventana.ajustes.del_mini["mini_reloj"].click()
     return banco
 
 
@@ -283,20 +283,49 @@ def test_la_espiral_solo_se_mueve_a_la_vista(con_bandeja, qtbot):
     assert not v.mini._pulso.isActive()
 
 
-def test_el_mini_se_puede_quitar(con_bandeja):
+def test_el_mini_se_quita_y_se_pone_en_los_ajustes(con_bandeja):
     banco, v = con_bandeja, con_bandeja.ventana
-    banco.empezar()
-    v.close()
-    v.accion_mini.setChecked(False)
-    assert not v.mini.isVisible()
-    assert banco.control.preferencia("mini") == "0"
+    # Antes estaba en el menú del propio mini y, al quitarlo, no se encontraba cómo ponerlo.
+    assert "Mini contador" not in [accion.text() for accion in v.menu.actions()]
+    v.abrir_ajustes()
+    v.ajustes.mas.click()
+    ajustes = v.ajustes
+    for figura, sale in (("No mostrar", False), ("Dibujo aleatorio", True), ("Espiral", True)):
+        ajustes.figura_mini.click()
+        assert ajustes.valores["figura_mini"].text() == figura
+        assert ajustes.del_mini["mini_reloj"].isVisibleTo(ajustes) is sale
+        assert ajustes.del_mini["mini_relleno"].isVisibleTo(ajustes) is (
+            figura == "Dibujo aleatorio"
+        )
+        v.volver()
+        banco.empezar()
+        v.close()
+        assert v.mini.isVisible() is sale
+        banco.pasar(m(1))
+        assert v.mini.isVisible() is sale
+        v.abrir()
+        banco.terminar_y_guardar()
+        v.abrir_ajustes()
+        ajustes.mas.click()
+
+
+def test_quien_lo_quito_desde_el_menu_lo_encuentra_en_los_ajustes(banco):
+    v = banco.ventana
+    banco.control.guardar_preferencia("mini", "0")  # lo que guardaba la 0.12.0
+    otra = Ventana(banco.control, sistema=banco.sistema, edge=banco.edge)
+    assert otra.ajustes.valores["figura_mini"].text() == "No mostrar"
+    otra.ajustes.figura_mini.click()
+    assert otra.ajustes.valores["figura_mini"].text() == "Dibujo aleatorio"
+    assert otra.mini.relleno and not otra.mini.reloj
+    otra.deleteLater()
+    assert v.control.figura_mini == "dibujo"
 
 
 def test_el_menu_ofrece_lo_que_toca(banco):
     v = banco.ventana
 
     def opciones():
-        fijas = ("Abrir", "Nota rápida", "Mini contador", "Salir")
+        fijas = ("Abrir", "Nota rápida", "Salir")
         acciones = [a for a in v.menu.actions() if a.isVisible() and not a.isSeparator()]
         return [a.text() for a in acciones if a.text() not in fijas]
 

@@ -119,16 +119,18 @@ def test_como_es_solo_se_elige_en_los_ajustes(banco, qtbot):
     v.abrir_ajustes()
     ajustes.mas.click()
 
+    figura = ajustes.figura_mini
+    fondo, reloj = ajustes.del_mini.values()
+
     def se_ofrece():
         return {
             clave: (ajustes.valores[clave].text(), pieza.text())
-            for clave, pieza in ajustes.del_mini.items()
+            for clave, pieza in {"figura_mini": figura, **ajustes.del_mini}.items()
             if pieza.isVisible()
         }
 
-    dibujo, fondo, reloj = ajustes.del_mini.values()
     de_fabrica = {
-        "mini_dibujo": ("Dibujo aleatorio", "Cambiar"),
+        "figura_mini": ("Dibujo aleatorio", "Cambiar"),
         "mini_relleno": ("Relleno", "Cambiar"),
         "mini_reloj": ("No", "Mostrar"),
     }
@@ -141,14 +143,17 @@ def test_como_es_solo_se_elige_en_los_ajustes(banco, qtbot):
     assert se_ofrece()["mini_relleno"] == ("Cuatro esquinas", "Cambiar")
     assert not v.mini.relleno and v.mini.reloj
     # La espiral no lleva esquinas: solo se elige si va con el tiempo.
-    dibujo.click()
+    figura.click()
     assert se_ofrece() == {
-        "mini_dibujo": ("Espiral", "Cambiar"),
+        "figura_mini": ("Espiral", "Cambiar"),
         "mini_reloj": ("Sí", "Ocultar"),
     }
     assert isinstance(v.mini, MiniEspiral) and v.mini.reloj
-    # Lo elegido se conserva, también lo que no se ve con la espiral.
-    dibujo.click()
+    # Si no se quiere ver, no hay nada más que elegir.
+    figura.click()
+    assert se_ofrece() == {"figura_mini": ("No mostrar", "Cambiar")}
+    # Lo elegido se conserva, también lo que ha dejado de verse.
+    figura.click()
     banco.soltar()
     otra = Ventana(banco.control, sistema=SistemaFalso())
     qtbot.addWidget(otra)
@@ -406,11 +411,12 @@ def test_cada_figura_recuerda_su_sitio(con_dibujo):
     v = con_dibujo.ventana
     v.mini.colocar(QPoint(300, 200))
     v.mini.movido.emit()
-    v.ajustes.del_mini["mini_dibujo"].click()
+    v.ajustes.figura_mini.click()
     v.mini.colocar(QPoint(500, 600))
     v.mini.movido.emit()
+    v.ajustes.figura_mini.click()  # sin mini contador
     for centro in (QPoint(300, 200), QPoint(500, 600)):
-        v.ajustes.del_mini["mini_dibujo"].click()
+        v.ajustes.figura_mini.click()
         assert v.mini.centro == centro
 
 
