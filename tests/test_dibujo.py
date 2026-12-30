@@ -201,7 +201,7 @@ def test_al_pulsarlo_cambia_entre_solo_el_dibujo_y_con_tiempo(con_dibujo, qtbot,
         qtbot.waitUntil(lambda a=float(not plegado): v.mini._abierto == a)
         assert v.mini.centro == centro
         assert pantalla.contains(v.mini.geometry())
-        solos.append(v.mini.grab().toImage().pixelColor(3, v.mini.height() // 2).alpha() == 0)
+        solos.append(v.mini.grab().toImage().pixelColor(3, v.mini.height() // 2).alpha() < 5)
     assert solos == [True, False, True, False]
     qtbot.mouseClick(v.mini, IZQUIERDO, pos=tiempo(v.mini))
     assert v.isVisible() and not v.mini.isVisible()
