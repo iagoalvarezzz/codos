@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, QSize, Qt
+from PySide6.QtCore import QPoint, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication, QLabel
 
@@ -12,7 +12,9 @@ from banco import SistemaFalso
 from concentracion.dominio.motor import Estado
 from concentracion.ui.dibujo import CONTORNO, HOJA, LAPIZ, Dibujo
 from concentracion.ui.dibujos import DIBUJOS, sacar, trazar
+from concentracion.ui.enganche import HOLGURA
 from concentracion.ui.estilo import AMARILLO, cargar_fuentes
+from concentracion.ui.estilo import TINTA as TINTA_APP
 from concentracion.ui.mini import AIRE, CIFRAS, LADO, MARCO, MiniDibujo, MiniEspiral
 from concentracion.ui.ventana import Ventana
 
@@ -160,6 +162,20 @@ def poner(v, relleno, reloj):
         v.ajustes.del_mini["mini_reloj"].click()
 
 
+def a_la_vista(mini):
+    """Lo que se ve, en coordenadas de la pantalla."""
+    return mini._forma().toRect().translated(mini.pos())
+
+
+def dentro(x, y):
+    """La ventana tiene alrededor sitio transparente."""
+    return QPoint(HOLGURA + x, HOLGURA + y)
+
+
+def asentado(mini):
+    return not mini._goma.isActive()
+
+
 def arrastrar(qtbot, mini, hasta, desde):
     """Lleva hasta ahí el centro del dibujo, cogiéndolo por `desde`."""
     qtbot.mousePress(mini, IZQUIERDO, pos=desde)
@@ -219,14 +235,15 @@ def test_se_mueve_y_se_abre_desde_cualquier_parte(con_dibujo, qtbot, relleno, re
     banco.empezar()
     v.close()
     mini = v.mini
-    assert mini.size() == QSize(MARCO, MARCO + CIFRAS * reloj)
-    alto = mini.height()
+    alto = MARCO + CIFRAS * reloj
+    assert a_la_vista(mini).size() == QSize(MARCO, alto)
     for sitio in ((0, 0), (800, 0), (800, 800), (0, 800), (400, 400)):
-        arrastrar(qtbot, mini, QPoint(*sitio), desde=QPoint(8, alto - 30))
-        assert pantalla.contains(mini.geometry()) and not v.isVisible()
+        arrastrar(qtbot, mini, QPoint(*sitio), desde=dentro(8, alto - 30))
+        assert pantalla.contains(a_la_vista(mini)) and not v.isVisible()
+        qtbot.waitUntil(lambda: asentado(mini))
     assert mini.centro == QPoint(400, 400)
     for x, y in ((MARCO // 2, MARCO // 2), (8, 30), (MARCO - 8, alto - 30), (MARCO // 2, alto - 5)):
-        qtbot.mouseClick(mini, IZQUIERDO, pos=QPoint(x, y))
+        qtbot.mouseClick(mini, IZQUIERDO, pos=dentro(x, y))
         assert v.isVisible() and not mini.isVisible()
         v.close()
         assert mini.isVisible() and mini.centro == QPoint(400, 400)
@@ -242,9 +259,10 @@ def test_se_ve_desde_el_principio_lo_que_va_a_ocupar(con_dibujo, reloj):
     medida = (MARCO, MARCO + CIFRAS * reloj)
     for relleno in (True, False):
         poner(v, relleno, reloj)
+        v.mini.colocar(QPoint(400, 400))
         for _ in range(2):
             banco.pasar(m(3))
-            imagen = v.mini.grab().toImage()
+            imagen = v.mini.grab(v.mini._forma().toRect()).toImage()
             ancho, alto = range(imagen.width()), range(imagen.height())
             claros = [(x, y) for x in ancho for y in alto if imagen.pixelColor(x, y).alpha() > 60]
             xs, ys = zip(*claros, strict=True)
@@ -264,7 +282,7 @@ def test_el_tiempo_cabe_y_no_toca_el_dibujo(qtbot, tiempo, relleno):
         mini = MiniDibujo(None, lambda: 0, relleno, reloj=True)
         qtbot.addWidget(mini)
         mini.poner("Bloque 1", texto, negro=True, parte=0.0, bloque=1)
-        imagenes.append(mini.grab().toImage())
+        imagenes.append(mini.grab(mini._forma().toRect()).toImage())
     con, sin = imagenes
     # Lo que ponen las cifras, sin la pastilla que llevan debajo si no hay fondo.
     cambia = [
@@ -277,6 +295,112 @@ def test_el_tiempo_cabe_y_no_toca_el_dibujo(qtbot, tiempo, relleno):
     xs, ys = zip(*cambia, strict=True)
     assert min(xs) >= AIRE - 1 and max(xs) <= MARCO - AIRE
     assert min(ys) >= AIRE + LADO + 2 and max(ys) <= con.height() - 8
+
+
+ESQUINAS = [(0, 0), (799, 0), (799, 799), (0, 799)]
+
+
+@pytest.mark.parametrize("reloj", [False, True])
+@pytest.mark.parametrize(("x", "y"), ESQUINAS)
+def test_en_una_esquina_no_queda_hueco(con_dibujo, qtbot, x, y, reloj):
+    banco, v = con_dibujo, con_dibujo.ventana
+    poner(v, True, reloj)
+    v.mini.colocar(QPoint(400, 400))
+    banco.empezar()
+    v.close()
+    mini, alto = v.mini, MARCO + CIFRAS * reloj
+    dx, dy = (1 if x == 0 else -1), (1 if y == 0 else -1)
+    # Basta con acercarlo: a veinte píxeles se engancha solo.
+    centro = QPoint(
+        x + dx * (MARCO // 2 + 20), y + dy * (MARCO // 2 + 20 + (alto - MARCO) * (dy < 0))
+    )
+    arrastrar(qtbot, mini, centro, desde=mini.CENTRO)
+    qtbot.waitUntil(lambda: asentado(mini))
+    assert a_la_vista(mini) == QRect(
+        0 if dx > 0 else 800 - MARCO, 0 if dy > 0 else 800 - alto, MARCO, alto
+    )
+    comprobar_esquina(mini, x, y, dx, dy, alto)
+    # Al volver a abrir la aplicación sigue ahí, ya enganchado.
+    donde = a_la_vista(mini)
+    v._cambiar_mini()
+    assert v.mini is not mini and a_la_vista(v.mini) == donde and asentado(v.mini)
+    comprobar_esquina(v.mini, x, y, dx, dy, alto)
+
+
+def comprobar_esquina(mini, x, y, dx, dy, alto):
+    imagen = mini.grab().toImage()
+
+    def color(a, b):
+        """El que hay a esa distancia de la esquina de la pantalla."""
+        return imagen.pixelColor(QPoint(x + dx * a, y + dy * b) - mini.pos())
+
+    pegados = [(i, 0) for i in range(MARCO)] + [(0, i) for i in range(alto)]
+    assert {color(a, b).name() for a, b in pegados} == {TINTA_APP.lower()}  # ni hueco ni línea
+    # Se abre hacia los bordes y, por dentro, sigue siendo redondo.
+    assert color(MARCO + 5, 0).alpha() > 200 and color(0, alto + 5).alpha() > 200
+    assert color(MARCO - 1, alto - 1).alpha() == 0
+
+
+def test_se_estira_antes_de_engancharse_y_para_soltarlo_hay_que_tirar(
+    con_dibujo, qtbot, monkeypatch
+):
+    banco, v = con_dibujo, con_dibujo.ventana
+    v.mini.colocar(QPoint(400, 400))
+    banco.empezar()
+    v.close()
+    mini = v.mini
+
+    def llevar(x):
+        qtbot.mouseMove(mini, QPoint(x, 400) - mini.pos())
+        qtbot.waitUntil(lambda: asentado(mini))
+        vista = a_la_vista(mini)
+        return vista.left(), vista.width()
+
+    qtbot.mousePress(mini, IZQUIERDO, pos=mini.CENTRO)
+    media = MARCO // 2
+    assert llevar(media + 100) == (100, MARCO)
+    izquierda, ancho = llevar(media + 40)
+    assert izquierda < 40 and izquierda + ancho == 40 + MARCO  # se estira hacia el borde
+    assert llevar(media + 20) == (0, MARCO + 8)  # enganchado, y cede hacia el ratón
+    izquierda, ancho = llevar(media + 70)
+    assert izquierda == 0 and ancho > MARCO + 20
+    # Aunque se quede así, sigue pintándose entero.
+    pintado = []
+    with monkeypatch.context() as cambio:
+        cambio.setattr(type(mini), "paintEvent", lambda _, evento: pintado.append(evento.rect()))
+        mini._mover_figura()
+        qtbot.waitUntil(lambda: bool(pintado))
+    assert pintado[0] == mini.rect()
+    assert llevar(media + 90) == (90, MARCO)
+    llevar(media + 40)
+    qtbot.mouseRelease(mini, IZQUIERDO, pos=mini.CENTRO)
+    qtbot.waitUntil(lambda: asentado(mini))
+    assert a_la_vista(mini).width() == MARCO  # sin tirar de él no se queda estirado
+    assert not v.isVisible()
+
+
+def test_sin_fondo_la_esquina_enganchada_es_recta(con_dibujo):
+    banco, v = con_dibujo, con_dibujo.ventana
+    poner(v, False, False)
+    banco.empezar()
+    v.close()
+    vertices = []
+    for centro in (QPoint(400, 400), QPoint(799, 799)):
+        v.mini.colocar(centro)
+        imagen = v.mini.grab(v.mini._forma().toRect()).toImage()
+        vertices.append(imagen.pixelColor(MARCO - 4, MARCO - 4).name().upper() == AMARILLO)
+    assert vertices == [False, True]
+
+
+def test_si_cambia_la_pantalla_sigue_en_su_esquina(con_dibujo, monkeypatch):
+    banco, v = con_dibujo, con_dibujo.ventana
+    banco.empezar()
+    v.close()
+    assert a_la_vista(v.mini).bottomRight() == QPoint(799, 799)  # de fábrica, abajo a la derecha
+    for ancho, alto in ((800, 760), (1200, 900), (600, 500)):
+        monkeypatch.setattr(v.mini, "_zona", lambda _, a=ancho, b=alto: QRect(0, 0, a, b))
+        v.mini._mover_figura()
+        assert a_la_vista(v.mini) == QRect(ancho - MARCO, alto - MARCO, MARCO, MARCO)
 
 
 def test_cada_figura_recuerda_su_sitio(con_dibujo):

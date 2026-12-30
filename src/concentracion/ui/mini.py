@@ -1,7 +1,7 @@
 """Mini contador: lo que se lleva de bloque a la vista cuando la ventana no lo está."""
 
 from collections.abc import Callable
-from itertools import product
+from itertools import groupby
 
 from PySide6.QtCore import (
     QElapsedTimer,
@@ -27,6 +27,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from .dibujo import HOJA, Dibujo
+from .enganche import CURVA, HOLGURA, Enganche
 from .espiral import Espiral
 from .estilo import AMARILLO, TINTA, titular
 
@@ -51,7 +52,6 @@ class Mini(QWidget):
 
     CENTRO: QPoint  # el de la figura, dentro de la ventana
     ZONA: QRect  # lo que hay que volver a pintar cuando la figura se mueve
-    ESQUINA: int  # radio de las del fondo
     # Si un descanso a mitad de bloque enseña la figura solo hasta donde se había llegado.
     desde_lo_hecho = False
 
@@ -130,21 +130,14 @@ class Mini(QWidget):
     def _elegir_lado(self, centro: QPoint) -> None:
         """A qué lado va el tiempo, si puede ir a más de uno."""
 
-    def _hueco(self) -> QMargins:
-        """Lo que tiene que caber en la pantalla alrededor del centro."""
-        raise NotImplementedError
-
     @staticmethod
     def _zona(punto: QPoint) -> QRect:
         pantalla = QGuiApplication.screenAt(punto) or QGuiApplication.primaryScreen()
         return pantalla.availableGeometry()
 
     def _mover(self, centro: QPoint, raton: QPoint | None = None, margen: int = 0) -> None:
-        """Sin salirse de la pantalla."""
-        zona = self._zona(raton or centro).marginsRemoved(self._hueco() + margen)
-        x = min(max(centro.x(), zona.left()), zona.right())
-        y = min(max(centro.y(), zona.top()), zona.bottom())
-        self.move(QPoint(x, y) - self.CENTRO)
+        """Sin salirse de la pantalla. `raton`, si lo lleva él."""
+        raise NotImplementedError
 
     def showEvent(self, evento) -> None:
         super().showEvent(evento)
@@ -199,19 +192,23 @@ class Mini(QWidget):
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.relleno:
-            # El borde separa el contador del fondo sea cual sea el programa de debajo.
-            pintor.setPen(QPen(QColor(tinta), 2))
-            pintor.setBrush(QColor(fondo))
-            marco = self._forma().adjusted(1, 1, -1, -1)
-            pintor.drawRoundedRect(marco, self.ESQUINA, self.ESQUINA)
+            self._pintar_fondo(pintor, fondo, tinta)
         else:
             # Esto no se ve, pero Windows ya no deja pasar los clics a lo de debajo.
             pintor.setPen(Qt.PenStyle.NoPen)
             pintor.setBrush(QColor(0, 0, 0, 1))
             self._pintar_sin_fondo(pintor, fondo, tinta)
+        self._encajar(pintor)
         if self.reloj and not self.ZONA.contains(evento.rect()):
             self._pintar_cifras(pintor, fondo, tinta)
         self._pintar_figura(pintor, fondo, tinta)
+
+    def _pintar_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+        """Con un borde que lo separa de lo de debajo, sea cual sea."""
+        raise NotImplementedError
+
+    def _encajar(self, pintor: QPainter) -> None:
+        """Lo que va dentro acompaña a la forma, si no es siempre la misma."""
 
     def _pintar_sin_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
         """Por dónde se puede pulsar aunque no haya nada dibujado."""
@@ -235,7 +232,6 @@ class MiniEspiral(Mini):
 
     CENTRO = CENTRO
     ZONA = QRect(CENTRO.x() - 31, CENTRO.y() - 31, 62, 62)
-    ESQUINA = EXTREMO - 1
 
     def __init__(self, menu: QMenu, reloj: bool = False) -> None:
         super().__init__(menu, Espiral(), QSize(2 * CENTRO.x(), 2 * CENTRO.y()), reloj, reloj)
@@ -252,16 +248,28 @@ class MiniEspiral(Mini):
             self.a_la_izquierda = True
 
     def _hueco(self) -> QMargins:
+        """Lo que tiene que caber en la pantalla alrededor del centro."""
         hueco = QMargins(EXTREMO, EXTREMO, EXTREMO, EXTREMO)
         if self.reloj:
             largo = ANCHO - 2 * EXTREMO
             hueco += QMargins(largo, 0, 0, 0) if self.a_la_izquierda else QMargins(0, 0, largo, 0)
         return hueco
 
+    def _mover(self, centro: QPoint, raton: QPoint | None = None, margen: int = 0) -> None:
+        zona = self._zona(raton or centro).marginsRemoved(self._hueco() + margen)
+        x = min(max(centro.x(), zona.left()), zona.right())
+        y = min(max(centro.y(), zona.top()), zona.bottom())
+        self.move(QPoint(x, y) - CENTRO)
+
     def _forma(self) -> QRectF:
         if not self.reloj:
             return QRectF(CENTRO.x() - PUNTO, CENTRO.y() - PUNTO, 2 * PUNTO, 2 * PUNTO)
         return QRectF(0 if self.a_la_izquierda else CENTRO.x() - EXTREMO, 0, ANCHO, 2 * EXTREMO)
+
+    def _pintar_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+        pintor.setPen(QPen(QColor(tinta), 2))
+        pintor.setBrush(QColor(fondo))
+        pintor.drawRoundedRect(self._forma().adjusted(1, 1, -1, -1), EXTREMO - 1, EXTREMO - 1)
 
     def _pintar_sin_fondo(self, pintor: QPainter, _fondo: str, _tinta: str) -> None:
         pintor.drawEllipse(CENTRO, AGARRE, AGARRE)
@@ -284,17 +292,23 @@ LADO = 112  # de la hoja del dibujo
 AIRE = 14  # entre la hoja y el borde
 MARCO = LADO + 2 * AIRE
 CIFRAS = 24  # lo que crece por debajo con el tiempo
+REDONDEO = 22
+GOMA_MS = 16
+REDONDO = 0.5523  # de los tiradores de una curva para que parezca un cuarto de círculo
+
+Esquina = tuple[QPointF, QPointF, QPointF]  # por dónde se llega, el vértice y por dónde se sale
 
 
 class MiniDibujo(Mini):
     """Un dibujo que se va formando y, si se pide, el tiempo debajo.
 
-    Sin el fondo, cuatro esquinas marcan desde el principio todo lo que va a ocupar.
+    Se engancha a los bordes de la pantalla: ahí se vuelve recto y se funde con ellos. Sin el
+    fondo, cuatro esquinas marcan desde el principio todo lo que va a ocupar. La ventana tiene
+    alrededor sitio transparente para deformarse.
     """
 
-    CENTRO = QPoint(MARCO // 2, MARCO // 2)
-    ZONA = QRect(AIRE - 4, AIRE - 4, LADO + 8, LADO + 8)
-    ESQUINA = 22
+    CENTRO = QPoint(HOLGURA + MARCO // 2, HOLGURA + MARCO // 2)
+    ZONA = QRect(HOLGURA + AIRE - 4, HOLGURA + AIRE - 4, LADO + 8, LADO + 8)
     desde_lo_hecho = True
 
     def __init__(
@@ -304,29 +318,160 @@ class MiniDibujo(Mini):
         relleno: bool = True,
         reloj: bool = False,
     ) -> None:
-        medida = QSize(MARCO, MARCO + CIFRAS * reloj)
+        self._alto = MARCO + CIFRAS * reloj
+        medida = QSize(MARCO + 2 * HOLGURA, self._alto + 2 * HOLGURA)
         super().__init__(menu, Dibujo(sacar), medida, relleno, reloj)
+        # Sin fondo no hay nada que se pueda fundir con el borde: solo cambia la esquina.
+        en_borde = -CURVA if relleno else REDONDEO
+        self._enganche = Enganche(MARCO, self._alto, REDONDEO, en_borde)
+        self._goma = QTimer(self)
+        self._goma.setTimerType(Qt.TimerType.PreciseTimer)
+        self._goma.setInterval(GOMA_MS)
+        self._goma.timeout.connect(self._mover_goma)
+        self._tirando = QElapsedTimer()
 
-    def _hueco(self) -> QMargins:
-        centro = self.CENTRO
-        return QMargins(
-            centro.x(), centro.y(), self.width() - centro.x(), self.height() - centro.y()
-        )
+    # Enganche
+
+    def _mover(self, centro: QPoint, raton: QPoint | None = None, margen: int = 0) -> None:
+        esquina = centro - self.CENTRO + QPoint(HOLGURA, HOLGURA)
+        bordes = self._bordes(raton or centro)
+        antes = self._enganche.caja
+        sitio = self._enganche.llevar(*esquina.toTuple(), bordes, de_golpe=raton is None)
+        self.move(QPoint(*sitio) - QPoint(HOLGURA, HOLGURA))
+        if raton is not None:
+            self._estirar()
+        if self._enganche.caja != antes:
+            self.repaint()  # a la vez que se mueve la ventana, para que no dé un salto
+
+    def _bordes(self, punto: QPoint) -> tuple[int, int, int, int]:
+        zona = self._zona(punto)
+        return zona.x(), zona.y(), zona.x() + zona.width(), zona.y() + zona.height()
+
+    def _mover_figura(self) -> None:
+        super()._mover_figura()
+        # Otra resolución u otra barra de tareas: enganchado a donde ya no hay borde quedaría raro.
+        sitio = None
+        if self._agarre is None:
+            sitio = self._enganche.recolocar(self._bordes(self.centro))
+        if sitio:
+            self.move(QPoint(*sitio) - QPoint(HOLGURA, HOLGURA))
+        if sitio or self._enganche.estirado:
+            self.update()  # estirado, lo de dentro no está en su zona de siempre
+
+    def _estirar(self) -> None:
+        if not self._goma.isActive():
+            self._tirando.start()
+            self._goma.start()
+
+    def _mover_goma(self) -> None:
+        if not self._enganche.avanzar(min(self._tirando.restart() / 1000, 0.05)):
+            self._goma.stop()
+        self.update()
+
+    def mouseReleaseEvent(self, evento) -> None:
+        super().mouseReleaseEvent(evento)
+        if self._agarre is None and self.isVisible():
+            self._enganche.soltar()
+            self._estirar()
+
+    def hideEvent(self, evento) -> None:
+        super().hideEvent(evento)
+        self._goma.stop()
+
+    # Dibujo
 
     def _forma(self) -> QRectF:
-        return QRectF(self.rect())
+        izquierda, arriba, derecha, abajo = self._enganche.caja
+        caja = QRectF(izquierda, arriba, derecha - izquierda, abajo - arriba)
+        return caja.translated(HOLGURA, HOLGURA)
+
+    def _encajar(self, pintor: QPainter) -> None:
+        forma = self._forma()
+        pintor.translate(forma.center())
+        pintor.scale(
+            1 + (forma.width() / MARCO - 1) * 0.6, 1 + (forma.height() / self._alto - 1) * 0.6
+        )
+        pintor.translate(-MARCO / 2, -self._alto / 2)
+
+    @staticmethod
+    def _esquinas(caja: QRectF, radios: list[float], en_x: list[float], en_y: list[float]):
+        """Las cuatro, en el sentido del reloj desde arriba a la izquierda."""
+        esquinas: list[Esquina] = []
+        limite = min(caja.width(), caja.height()) / 2
+        for i, radio in enumerate(radios):
+            derecha, abajo = i in (1, 2), i in (2, 3)
+            vertice = QPointF(
+                caja.right() if derecha else caja.left(), caja.bottom() if abajo else caja.top()
+            )
+            largo = min(abs(radio), limite)
+            dx, dy = (-largo if derecha else largo), (-largo if abajo else largo)
+            if radio < 0:  # se abre hacia fuera por el borde que toca
+                if en_x[derecha] > en_y[abajo]:
+                    dy = -dy
+                else:
+                    dx = -dx
+            por_x, por_y = vertice + QPointF(dx, 0), vertice + QPointF(0, dy)
+            esquinas.append((por_x, vertice, por_y) if i % 2 else (por_y, vertice, por_x))
+        return esquinas
+
+    @staticmethod
+    def _doblar(camino: QPainterPath, esquina: Esquina) -> None:
+        llega, vertice, sale = esquina
+        camino.cubicTo(llega + (vertice - llega) * REDONDO, sale + (vertice - sale) * REDONDO, sale)
+
+    def _pintar_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+        en_x, en_y = self._enganche.x.pegado, self._enganche.y.pegado
+        # Con la pantalla al 125 o al 150 % los bordes no caen en un píxel justo.
+        sobra = 0 if self.devicePixelRatioF().is_integer() else 1
+        izquierda, derecha = (1 - pegado * (1 + sobra) for pegado in en_x)
+        arriba, abajo = (1 - pegado * (1 + sobra) for pegado in en_y)
+        caja = self._forma().adjusted(izquierda, arriba, -derecha, -abajo)
+        esquinas = self._esquinas(caja, self._enganche.radios, en_x, en_y)
+        entero = QPainterPath(esquinas[0][0])
+        for esquina in esquinas:
+            entero.lineTo(esquina[0])
+            self._doblar(entero, esquina)
+        entero.closeSubpath()
+        pintor.fillPath(entero, QColor(fondo))
+        lapiz = QPen(QColor(tinta), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap)
+        if not any((*en_x, *en_y)):
+            pintor.strokePath(entero, lapiz)
+            return
+        # Lo que toca el borde pierde la línea. El resto, seguido, para que no se noten las uniones.
+        lados = en_y[0], en_x[1], en_y[1], en_x[0]
+        trozos = []
+        for i, lado in enumerate(lados):
+            trozos += [(1 - min(lados[i - 1], lado), i, True), (1 - lado, i, False)]
+        primero = min(range(8), key=lambda i: trozos[i][0])
+        for visible, seguidos in groupby(trozos[primero:] + trozos[:primero], key=lambda t: t[0]):
+            linea = None
+            for _, i, es_esquina in seguidos:
+                llega, _, sale = esquinas[i]
+                linea = linea or QPainterPath(llega if es_esquina else sale)
+                if es_esquina:
+                    self._doblar(linea, esquinas[i])
+                else:
+                    linea.lineTo(esquinas[(i + 1) % 4][0])
+            pintor.setOpacity(visible)
+            pintor.strokePath(linea, lapiz)
+        pintor.setOpacity(1)
 
     def _pintar_sin_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
-        pintor.drawRect(self._forma())
-        medio, alto = self.width() / 2, self.height() / 2
-        esquina = QPainterPath(QPointF(medio - 3.5, alto - 28))
-        esquina.lineTo(medio - 3.5, alto - 20)
-        esquina.quadTo(medio - 3.5, alto - 3.5, medio - 20, alto - 3.5)
-        esquina.lineTo(medio - 28, alto - 3.5)
-        for x, y in product((1, -1), repeat=2):
+        forma = self._forma()
+        pintor.drawRect(forma)
+        caja = forma.adjusted(3.5, 3.5, -3.5, -3.5)
+        for i, radio in enumerate(self._enganche.radios):
+            curva = max(radio - 5.5, 0)
             pintor.save()
-            pintor.translate(medio, alto)
-            pintor.scale(x, y)
+            pintor.translate(
+                caja.right() if i in (1, 2) else caja.left(),
+                caja.bottom() if i in (2, 3) else caja.top(),
+            )
+            pintor.scale(-1 if i in (1, 2) else 1, -1 if i in (2, 3) else 1)
+            esquina = QPainterPath(QPointF(0, 24.5))
+            esquina.lineTo(0, curva)
+            esquina.quadTo(0, 0, curva, 0)
+            esquina.lineTo(24.5, 0)
             for color, ancho in ((fondo, 7), (tinta, 3)):
                 redondo = (Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
                 lapiz = QPen(QColor(color), ancho, Qt.PenStyle.SolidLine, *redondo)
@@ -349,4 +494,4 @@ class MiniDibujo(Mini):
         pintor.drawText(zona, Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextDontClip, self._tiempo)
 
     def _pintar_figura(self, pintor: QPainter, fondo: str, tinta: str) -> None:
-        self.figura.pintar(pintor, QPointF(self.CENTRO), LADO / HOJA, fondo, tinta)
+        self.figura.pintar(pintor, QPointF(MARCO / 2, MARCO / 2), LADO / HOJA, fondo, tinta)

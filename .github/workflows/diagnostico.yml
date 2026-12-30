@@ -11,11 +11,11 @@ jobs:
       matrix:
         include:
           - nombre: gasto100
-            orden: python -X utf8 gastod.py 1
+            orden: python -X utf8 enganchad.py 1
           - nombre: gasto125
-            orden: python -X utf8 gastod.py 1.25
+            orden: python -X utf8 enganchad.py 1.25
           - nombre: gasto150
-            orden: python -X utf8 gastod.py 1.5
+            orden: python -X utf8 enganchad.py 1.5
           - nombre: todas
             orden: pytest -q
             pantalla: offscreen
