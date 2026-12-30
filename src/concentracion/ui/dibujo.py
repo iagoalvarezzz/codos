@@ -5,7 +5,7 @@ from collections.abc import Callable
 from itertools import accumulate, pairwise
 from math import dist, pi, sin, tau
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPainterPathStroker, QPolygonF, QTransform
 
 from .dibujos import DIBUJOS, trazar
@@ -101,15 +101,6 @@ class Dibujo:
             contorno = _trazo(trozo, GRUESO + 2 * CONTORNO)
             self._visto = self.parte, contorno, _trazo(trozo, GRUESO), punta
         return self._visto[1:]
-
-    def alcance(self, escala: float) -> QRectF:
-        """El recuadro de lo que ya está dibujado, medido desde el centro de la hoja."""
-        if not self._lineas:
-            return QRectF()
-        contorno, _, punta = self._hecho()
-        borde = QPointF(LAPIZ + CONTORNO + 1, LAPIZ + CONTORNO + 1)
-        caja = contorno.boundingRect() | QRectF(punta - borde, punta + borde)
-        return QTransform.fromScale(escala, escala).mapRect(caja)
 
     def pintar(
         self, pintor: QPainter, centro: QPointF, escala: float, fondo: str, tinta: str

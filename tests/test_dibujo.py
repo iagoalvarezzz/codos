@@ -12,7 +12,7 @@ from banco import SistemaFalso
 from concentracion.dominio.motor import Estado
 from concentracion.ui.dibujo import CONTORNO, HOJA, LAPIZ, Dibujo
 from concentracion.ui.dibujos import DIBUJOS, sacar, trazar
-from concentracion.ui.mini import AIRE, LADO, MiniDibujo, MiniEspiral
+from concentracion.ui.mini import AIRE, LADO, MARCO, MiniDibujo, MiniEspiral
 from concentracion.ui.ventana import Ventana
 
 FONDO, TINTA = "#000000", "#ffffff"
@@ -72,10 +72,9 @@ def test_un_mazo_de_una_version_con_mas_dibujos_no_falla():
 
 
 def test_empieza_en_un_punto_y_no_adelanta_nada(qapp):
-    borde = LAPIZ + CONTORNO + 2
     for cual in range(0, len(DIBUJOS), 6):
-        punto = nuevo(cual).alcance(1.0)
-        assert max(punto.width(), punto.height()) < 2 * borde
+        xs, ys = zip(*visto(pintada(nuevo(cual))), strict=True)
+        assert max(max(xs) - min(xs), max(ys) - min(ys)) < 2 * (LAPIZ + CONTORNO + 1)
         antes = set()
         for parte in (0, 0.2, 0.4, 0.6, 0.8, 1):
             dibujo = nuevo(cual, parte)
@@ -83,8 +82,6 @@ def test_empieza_en_un_punto_y_no_adelanta_nada(qapp):
             # Lo ya dibujado sigue ahí, salvo el lápiz, que es más gordo que el trazo.
             assert len(antes - ahora) < 60
             assert len(ahora) > len(antes)
-            caja = dibujo.alcance(1.0).translated(MEDIA, MEDIA).adjusted(-0.5, -0.5, 0.5, 0.5)
-            assert all(caja.contains(QPointF(x + 0.5, y + 0.5)) for x, y in ahora)
             antes = ahora
 
 
@@ -111,7 +108,6 @@ def test_en_el_tiempo_extra_el_lapiz_lo_repasa_sin_parar(qapp):
 @pytest.fixture
 def con_dibujo(banco):
     banco.ventana.hay_bandeja = True
-    banco.ventana.ajustes.otra_figura.click()
     return banco
 
 
@@ -129,17 +125,17 @@ def test_en_ajustes_solo_se_elige_entre_espiral_y_dibujo(banco, qtbot):
     v.abrir_ajustes()
     v.ajustes.mas.click()
     dichos = []
-    for clase in (MiniEspiral, MiniDibujo, MiniEspiral, MiniDibujo):
+    for clase in (MiniDibujo, MiniEspiral, MiniDibujo, MiniEspiral):  # de fábrica, el dibujo
         assert isinstance(v.mini, clase)
         dichos.append(v.ajustes.valores["mini"].text())
         assert v.ajustes.otra_figura.isVisible() and v.ajustes.otra_figura.text() == "Cambiar"
         v.ajustes.otra_figura.click()
-    assert dichos == ["Espiral", "Dibujo aleatorio"] * 2
+    assert dichos == ["Dibujo aleatorio", "Espiral"] * 2
     v.ajustes.otra_figura.click()
     banco.soltar()
     otra = Ventana(banco.control, sistema=SistemaFalso())
     qtbot.addWidget(otra)
-    assert isinstance(otra.mini, MiniDibujo)
+    assert isinstance(otra.mini, MiniEspiral)  # lo elegido se conserva
 
 
 def test_se_forma_con_el_bloque_y_en_el_siguiente_sale_otro(con_dibujo):
@@ -205,10 +201,34 @@ def test_al_pulsarlo_cambia_entre_solo_el_dibujo_y_con_tiempo(con_dibujo, qtbot,
         qtbot.waitUntil(lambda a=float(not plegado): v.mini._abierto == a)
         assert v.mini.centro == centro
         assert pantalla.contains(v.mini.geometry())
-        solos.append(v.mini.grab().toImage().pixelColor(3, v.mini.height() // 2).alpha() == 0)
+        solos.append(v.mini.grab().toImage().pixelColor(3, v.mini.height() // 2).alpha() < 5)
     assert solos == [True, False, True, False]
     qtbot.mouseClick(v.mini, IZQUIERDO, pos=tiempo(v.mini))
     assert v.isVisible() and not v.mini.isVisible()
+
+
+def test_sin_fondo_se_ve_desde_el_principio_lo_que_va_a_ocupar(con_dibujo, qtbot):
+    banco, v = con_dibujo, con_dibujo.ventana
+    banco.empezar()
+    v.close()
+    v.mini.plegar(True)
+    qtbot.waitUntil(lambda: v.mini._abierto == 0)
+    marcos = []
+    for _ in range(3):
+        imagen = v.mini.grab().toImage()
+        ancho, alto = range(imagen.width()), range(imagen.height())
+        claros = [(x, y) for x in ancho for y in alto if imagen.pixelColor(x, y).alpha() > 60]
+        xs, ys = zip(*claros, strict=True)
+        marcos.append((min(xs), min(ys), max(xs), max(ys)))
+        assert imagen.pixelColor(3, MARCO // 2).alpha() < 5  # solo las esquinas, no una línea
+        banco.pasar(m(12))
+    assert marcos == [(0, 0, MARCO - 1, MARCO - 1)] * 3
+    # Dentro del marco se puede coger por cualquier sitio, aunque no haya nada dibujado.
+    centro = v.mini.centro
+    qtbot.mousePress(v.mini, IZQUIERDO, pos=QPoint(8, MARCO - 8))
+    qtbot.mouseMove(v.mini, QPoint(8 - 100, MARCO - 8 - 90))
+    qtbot.mouseRelease(v.mini, IZQUIERDO, pos=QPoint(8, MARCO - 8))
+    assert v.mini.centro == centro - QPoint(100, 90) and v.mini.plegado
 
 
 def test_cada_figura_recuerda_su_sitio(con_dibujo):

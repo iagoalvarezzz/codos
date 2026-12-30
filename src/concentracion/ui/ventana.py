@@ -234,7 +234,7 @@ class Ventana(QMainWindow):
         preferencia = self.control.preferencia
         plegado = preferencia("mini_punto") == "1"
         lugar = preferencia("mini_lugar")
-        if preferencia("mini_dibujo") == "1":
+        if self.control.mini_dibujo:
             self.mini = MiniDibujo(self.menu, self._sacar_dibujo, plegado)
             if propio := preferencia("mini_lugar_dibujo"):
                 self.mini.colocar(QPoint(*map(int, propio.split(","))))

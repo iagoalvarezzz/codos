@@ -17,7 +17,9 @@ from concentracion.ui.ventana import Ventana
 
 @pytest.fixture
 def con_bandeja(banco):
+    """Con la espiral. El dibujo, que es como viene, tiene sus pruebas en test_dibujo.py."""
     banco.ventana.hay_bandeja = True
+    banco.ventana.ajustes.otra_figura.click()
     return banco
 
 

@@ -30,7 +30,7 @@ DEPRISA_MS, DESPACIO_MS = 40, 100
 
 # Radio de la espiral cuando está completa y, desplegado, del extremo redondo que la rodea.
 PUNTO = 29
-AGARRE = 19  # lo que se puede pulsar aunque la figura esté empezando
+AGARRE = 19  # lo que se puede pulsar aunque la espiral esté empezando
 EXTREMO = 34
 ANCHO = 192
 # La ventana tiene la espiral en el centro y sitio para desplegarse a los dos lados.
@@ -48,6 +48,7 @@ class Mini(QWidget):
     VENTANA: QSize
     ZONA: QRect  # lo que hay que volver a pintar cuando la figura se mueve
     ESQUINA: int  # radio de las del fondo
+    PRISA: float  # al desplegarse, cuánto antes que del todo es opaco el fondo
     # Si un descanso a mitad de bloque enseña la figura solo hasta donde se había llegado.
     desde_lo_hecho = False
 
@@ -253,7 +254,7 @@ class Mini(QWidget):
         raise NotImplementedError
 
     def _pintar_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
-        pintor.setOpacity(min(self._abierto * 8, 1))
+        pintor.setOpacity(min(self._abierto * self.PRISA, 1))
         # El borde separa el contador del fondo sea cual sea el programa de debajo.
         pintor.setPen(QPen(QColor(tinta), 2))
         pintor.setBrush(QColor(fondo))
@@ -291,6 +292,7 @@ class MiniEspiral(Mini):
     VENTANA = QSize(2 * CENTRO.x(), 2 * CENTRO.y())
     ZONA = QRect(CENTRO.x() - 31, CENTRO.y() - 31, 62, 62)
     ESQUINA = EXTREMO
+    PRISA = 8
 
     def __init__(self, menu: QMenu, plegado: bool = False) -> None:
         super().__init__(menu, Espiral(), plegado)
@@ -365,15 +367,20 @@ class MiniEspiral(Mini):
 LADO = 112  # de la hoja del dibujo
 AIRE = 14  # entre la hoja y el borde
 CIFRAS = 38  # lo que ocupa el tiempo debajo
+MARCO = LADO + 2 * AIRE  # lo que delimitan las cuatro esquinas
 
 
 class MiniDibujo(Mini):
-    """Un dibujo que se va formando y, desplegado, un fondo con el tiempo debajo."""
+    """Un dibujo que se va formando y, desplegado, un fondo con el tiempo debajo.
+
+    Sin el fondo, cuatro esquinas marcan desde el principio todo lo que va a ocupar.
+    """
 
     CENTRO = QPoint(AIRE + LADO // 2, AIRE + LADO // 2)
-    VENTANA = QSize(LADO + 2 * AIRE, LADO + AIRE + CIFRAS)
+    VENTANA = QSize(MARCO, LADO + AIRE + CIFRAS)
     ZONA = QRect(AIRE - 4, AIRE - 4, LADO + 8, LADO + 8)
     ESQUINA = 22
+    PRISA = 1.5
     desde_lo_hecho = True
 
     def __init__(self, menu: QMenu, sacar: Callable[[], int], plegado: bool = False) -> None:
@@ -386,16 +393,7 @@ class MiniDibujo(Mini):
         return QMargins(centro.x(), centro.y(), derecha, abajo)
 
     def _forma(self, abierto: float) -> QRectF:
-        """Plegado, el recuadro de lo dibujado, para no tapar más de lo que se ve."""
-        dibujado = self.figura.alcance(LADO / HOJA).translated(self.CENTRO)
-        # Al empezar es solo un punto, pero se tiene que poder pulsar.
-        a_lo_ancho = max(2 * AGARRE - dibujado.width(), 0) / 2
-        a_lo_alto = max(2 * AGARRE - dibujado.height(), 0) / 2
-        dibujado.adjust(-a_lo_ancho, -a_lo_alto, a_lo_ancho, a_lo_alto)
-        entero = QRectF(self.rect())
-        esquina = dibujado.topLeft() + (entero.topLeft() - dibujado.topLeft()) * abierto
-        otra = dibujado.bottomRight() + (entero.bottomRight() - dibujado.bottomRight()) * abierto
-        return QRectF(esquina, otra)
+        return QRectF(0, 0, MARCO, MARCO + (self.height() - MARCO) * abierto)
 
     def _en_la_figura(self, sitio: QPoint) -> bool:
         return sitio.y() < AIRE + LADO
@@ -408,4 +406,23 @@ class MiniDibujo(Mini):
         self._escribir(pintor, zona, self._tiempo, 22, 100, centrada=True)
 
     def _pintar_figura(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+        if self._abierto < 1:
+            self._pintar_esquinas(pintor, fondo, tinta)
         self.figura.pintar(pintor, QPointF(self.CENTRO), LADO / HOJA, fondo, tinta)
+
+    def _pintar_esquinas(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+        pintor.save()
+        pintor.setOpacity(1 - self._abierto)
+        pintor.translate(self.CENTRO)
+        borde, curva, final = MARCO / 2 - 3.5, MARCO / 2 - 20, MARCO / 2 - 28
+        esquina = QPainterPath(QPointF(borde, final))
+        esquina.lineTo(borde, curva)
+        esquina.quadTo(borde, borde, curva, borde)
+        esquina.lineTo(final, borde)
+        for _ in range(4):
+            pintor.rotate(90)
+            for color, ancho in ((fondo, 7), (tinta, 3)):
+                redondo = (Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+                lapiz = QPen(QColor(color), ancho, Qt.PenStyle.SolidLine, *redondo)
+                pintor.strokePath(esquina, lapiz)
+        pintor.restore()
