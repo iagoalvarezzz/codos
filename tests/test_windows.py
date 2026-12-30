@@ -224,7 +224,8 @@ def test_el_punto_se_queda_quieto_con_el_raton_de_verdad(banco, sistema, qtbot, 
         clic(x, y)
         qtbot.waitUntil(lambda a=float(not plegado): mini._abierto == a)
         assert mini.plegado is plegado and punto() == sitio
-        assert es_nuestro(x, y)
+        # Al empezar la espiral no llega ahí, pero se tiene que poder pulsar.
+        assert es_nuestro(x, y) and es_nuestro(x + 12, y)
         # Plegado, lo de alrededor es del programa de debajo.
         assert es_nuestro(x + 60, y) is not plegado
     assert not v.isVisible()

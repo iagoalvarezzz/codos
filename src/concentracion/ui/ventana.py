@@ -284,8 +284,10 @@ class Ventana(QMainWindow):
         resumen = f"{self.control.asignatura}: {marcha.rotulo.lower()}, {tiempo}"
         self.bandeja.setToolTip(resumen if estudiando else NOMBRE)
 
-        avance = self.control.motor.avance(self.control.ahora()) if estudiando else 0.0
-        self.mini.poner(marcha.rotulo, tiempo, negro, avance)
+        motor = self.control.motor
+        parte = motor.parte(self.control.ahora()) if estudiando else 0.0
+        extra = estudiando and motor.estado is Estado.EXTRA
+        self.mini.poner(marcha.rotulo, tiempo, negro, parte, sin_fin=extra)
         hace_falta = estudiando and self.accion_mini.isChecked() and not self._reloj_a_la_vista()
         self.mini.setVisible(hace_falta)
 

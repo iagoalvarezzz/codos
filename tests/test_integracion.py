@@ -3,14 +3,14 @@
 from datetime import timedelta
 
 import pytest
-from PySide6.QtCore import QPoint, QRect, QSize, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
 from PySide6.QtWidgets import QApplication, QWidget
 
 from ayudas import m
 from banco import Banco, SistemaFalso
 from concentracion.dominio.motor import Estado
 from concentracion.dominio.tramos import TipoTramo, total_estudio
-from concentracion.ui.mini import CENTRO, EXTREMO
+from concentracion.ui.mini import CENTRO, DEPRISA_MS, DESPACIO_MS, EXTREMO
 from concentracion.ui.ventana import Ventana
 
 
@@ -252,27 +252,60 @@ def test_el_mini_se_pliega_en_un_punto_y_vuelve(con_bandeja, qtbot):
     assert banco.control.preferencia("mini_punto") == "0"
 
 
-def test_el_punto_se_llena_con_el_bloque_y_con_el_descanso(con_bandeja):
+def test_la_espiral_crece_con_el_bloque_y_se_deshace_en_el_descanso(con_bandeja):
+    banco, v = con_bandeja, con_bandeja.ventana
+    espiral = v.mini.espiral
+    banco.empezar()
+    v.close()
+    assert espiral.parte == 0 and not espiral.sin_fin
+    banco.pasar(m(5))
+    assert espiral.parte == pytest.approx(0.2)
+    banco.sistema.se_suspende.emit()
+    banco.pasar(m(30))
+    assert espiral.parte == pytest.approx(0.2) and not espiral.sin_fin  # en pausa no avanza
+    v.marcha.hacer_principal()
+    banco.pasar(m(20))
+    assert espiral.parte == 1 and espiral.sin_fin  # completa, y sigue
+    banco.sistema.se_suspende.emit()
+    banco.pasar(m(1))
+    assert espiral.parte == 1 and not espiral.sin_fin
+    v.marcha.hacer_principal()
+    banco.pasar(m(10))
+    assert espiral.sin_fin
+    v.marcha.hacer_principal()
+    assert espiral.parte == 1 and not espiral.sin_fin
+    banco.pasar(m(3.5))
+    assert espiral.parte == pytest.approx(0.5)
+    banco.pasar(m(4))
+    assert estado(banco) is Estado.ENTRE_BLOQUES and espiral.parte == 0
+
+
+def test_la_espiral_solo_se_mueve_a_la_vista(con_bandeja, qtbot):
+    banco, v = con_bandeja, con_bandeja.ventana
+    banco.empezar()
+    assert not v.mini._pulso.isActive()
+    v.close()
+    assert v.mini._pulso.isActive()
+    qtbot.wait(250)
+    assert v.mini._pulso.interval() == DESPACIO_MS  # solo late
+    banco.pasar(m(25))
+    qtbot.waitUntil(lambda: v.mini._pulso.interval() == DEPRISA_MS)
+    v.abrir()
+    assert not v.mini._pulso.isActive()
+
+
+def test_el_menos_sale_al_pasar_por_encima(con_bandeja, qtbot):
     banco, v = con_bandeja, con_bandeja.ventana
     banco.empezar()
     v.close()
-    assert v.mini._avance == 0
-    banco.pasar(m(5))
-    assert v.mini._avance == pytest.approx(0.2)
-    banco.sistema.se_suspende.emit()
-    banco.pasar(m(30))
-    assert v.mini._avance == pytest.approx(0.2)  # en pausa no avanza
-    v.marcha.hacer_principal()
-    banco.pasar(m(20))
-    assert v.mini._avance == 1  # lleno: toca descansar
-    banco.pasar(m(10))
-    assert v.mini._avance == 1
-    v.marcha.hacer_principal()
-    assert v.mini._avance == 0
-    banco.pasar(m(3.5))
-    assert v.mini._avance == pytest.approx(0.5)
-    banco.pasar(m(4))
-    assert v.mini._avance == 1  # lleno: toca volver
+    v.mini._animacion.stop()
+    sin_raton = v.mini.grab().toImage()
+    qtbot.mouseMove(v.mini, en_las_cifras(v.mini))
+    assert v.mini.grab().toImage() == sin_raton
+    qtbot.mouseMove(v.mini, CENTRO)
+    assert v.mini.grab().toImage() != sin_raton
+    QApplication.sendEvent(v.mini, QEvent(QEvent.Type.Leave))
+    assert v.mini.grab().toImage() == sin_raton
 
 
 def test_el_mini_se_puede_quitar(con_bandeja):
