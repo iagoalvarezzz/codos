@@ -97,6 +97,15 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Espiral del mini contador (0.9.3).** Sustituye al círculo que se llenaba. Crece con el bloque y con eso se calcula a ojo lo que falta. Desde la 0.9.4 empieza con unos 32 píxeles de ancho, el doble que antes, y acaba con unos 50; el contador desplegado crece a la par, de 56 a 68 de alto. En el tiempo extra la punta sigue avanzando, una vuelta cada 12 segundos, y las vueltas viejas se apagan al hundirse en el centro. Cada vuelta mide 1,85 veces la anterior, así que girarla equivale a alejarse de ella y nunca se queda sin sitio. En el descanso se deshace. No lleva círculo de fondo, solo un contorno pegado, para que al empezar no haya un hueco vacío. El signo − sale al pasar el ratón por encima. Solo se pinta mientras se ve.
 
+**Dibujo aleatorio (0.10.0).** Otra figura para el mini contador, que se elige en **Más ajustes** entre **Espiral** y **Dibujo aleatorio**.
+
+- **Se forma sin pistas.** Empieza en un punto y se va trazando hasta completarse con el bloque. No se ve por dónde va a ir, ni la aplicación dice en ningún sitio qué dibujos hay ni cuál toca. Por eso `ui/dibujos.py` tampoco les pone nombre.
+- **Al pulsarlo** aparece o se quita el fondo con el tiempo, sin mover el dibujo. Pulsar el tiempo abre la ventana, como con las cifras de la espiral.
+- **Tiempo extra.** El dibujo ya está completo y el lápiz lo repasa sin parar, una vez cada 14 segundos.
+- **Descanso.** Se borra a la vez que pasa. Si interrumpe un bloque, se borra desde donde iba, no desde el dibujo entero, para no destaparlo; al volver, sigue.
+- **Azar.** Sale uno distinto en cada bloque y ninguno se repite hasta que han salido todos. Los que faltan se recuerdan al cerrar la aplicación.
+- **Tamaño.** 140 × 164 píxeles con el fondo. Plegado, solo tapa el recuadro de lo ya dibujado. Cada figura recuerda su propio sitio.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

@@ -44,6 +44,7 @@ class Ajustes(QWidget):
     volver = Signal()
     webs = Signal()
     programas = Signal()
+    mini = Signal()
 
     def __init__(self, control: Control, sistema: Sistema) -> None:
         super().__init__()
@@ -87,6 +88,11 @@ class Ajustes(QWidget):
         self._caja.addWidget(self.mas)
         for clave, (titulo, valores) in DETRAS_DE_MAS.items():
             self._detras.append(self._linea_duracion(clave, titulo, valores))
+        otra_figura = boton("Cambiar", self._alternar_figura, alto=40)
+        linea_mini = self._linea("mini", "Mini contador", otra_figura, px=20)
+        self.otra_figura = otra_figura
+        self._detras.append(linea_mini)
+        self._de_todas.append(linea_mini)
         self._linea_arranque = self._linea("arranque", "Abrir con Windows", self.arranque, px=20)
         self._detras.append(self._linea_arranque)
         self._de_todas.append(self._linea_arranque)
@@ -118,6 +124,8 @@ class Ajustes(QWidget):
         estricto = control.estricto
         self.valores["estricto"].setText("Sí" if estricto else "No")
         self.estricto.setText("Quitar" if estricto else "Activar")
+        dibujo = control.preferencia("mini_dibujo") == "1"
+        self.valores["mini"].setText("Dibujo aleatorio" if dibujo else "Espiral")
         self._pintar_arranque()
         self._pintar_perfiles()
         self._mostrar_lineas()
@@ -236,6 +244,12 @@ class Ajustes(QWidget):
 
     def _alternar_estricto(self) -> None:
         self._control.estricto = not self._control.estricto
+        self._pintar()
+
+    def _alternar_figura(self) -> None:
+        dibujo = self._control.preferencia("mini_dibujo") == "1"
+        self._control.guardar_preferencia("mini_dibujo", "0" if dibujo else "1")
+        self.mini.emit()
         self._pintar()
 
     def _alternar_arranque(self) -> None:
