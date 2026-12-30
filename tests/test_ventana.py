@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from ayudas import m
@@ -31,9 +32,8 @@ def test_volver_antes_guarda_el_descanso_y_se_ve(banco):
     marcha.principal.click()
     banco.pasar(timedelta(minutes=5, seconds=50))
     marcha.principal.click()  # «Volver ya» con 4 min 10 s por delante
-    assert marcha.detalle.text() == "Guardas 5 min de descanso"
-    assert marcha.principal.text() == "Seguir"
-    marcha.principal.click()
+    assert (marcha.estado.text(), marcha.contador.text()) == ("BLOQUE 2", "25:00")
+    assert marcha.principal.text() == "Descansar 5 min"
     banco.pasar(m(25))
     assert marcha.principal.text() == "Descansar 10 min"  # 5 que tocan + 5 guardados
 
@@ -46,7 +46,6 @@ def test_lo_guardado_se_puede_gastar_a_mitad_de_bloque(banco):
     banco.pasar(m(25))
     marcha.principal.click()
     banco.pasar(m(2))
-    marcha.principal.click()
     marcha.principal.click()
     banco.pasar(m(10))
     assert (marcha.estado.text(), marcha.contador.text()) == ("BLOQUE 2", "15:00")
@@ -62,6 +61,23 @@ def test_lo_guardado_se_puede_gastar_a_mitad_de_bloque(banco):
     marcha.principal.click()
     assert (marcha.estado.text(), marcha.contador.text()) == ("BLOQUE 2", "15:00")
     assert not marcha.principal.isVisible() and not v.accion_principal.isVisible()
+
+
+def test_un_doble_clic_en_volver_ya_no_vuelve_a_descansar(banco):
+    """En el mismo sitio sale «Descansar» si han sobrado minutos."""
+    v, marcha = banco.ventana, banco.ventana.marcha
+    banco.empezar()
+    banco.pasar(m(25))
+    marcha.principal.click()
+    banco.pasar(m(2))
+    # A través de la ventana, como el ratón: pulsar, soltar, doble clic y soltar.
+    izquierdo, sin_teclas = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    sitio = marcha.principal.mapTo(v, marcha.principal.rect().center())
+    QTest.mouseDClick(v.windowHandle(), izquierdo, sin_teclas, sitio)
+    assert marcha.estado.text() == "BLOQUE 2"
+    assert marcha.principal.text() == "Descansar 3 min"
+    QTest.mouseClick(v.windowHandle(), izquierdo, sin_teclas, sitio)
+    assert marcha.estado.text() == "DESCANSO"
 
 
 def test_sesion_completa_con_recorte(banco):

@@ -22,7 +22,7 @@ def reloj():
 
 def hasta_el_descanso(motor, reloj, extra):
     """Un bloque de 25 min y `extra` de tiempo extra; luego «Descansar»."""
-    if motor.estado is Estado.PREPARADO or motor.estado is Estado.ENTRE_BLOQUES:
+    if motor.estado in (Estado.PREPARADO, Estado.ENTRE_BLOQUES):
         motor.empezar(reloj.ahora())
     correr(motor, reloj, m(25))
     correr(motor, reloj, extra)
@@ -42,11 +42,10 @@ def test_volver_antes_guarda_lo_que_faltaba_y_lo_suma_al_siguiente(reloj):
     hasta_el_descanso(motor, reloj, m(25))  # 50 min trabajados: tocan 10
     assert motor.duracion_descanso == m(10)
     correr(motor, reloj, s(5 * 60 + 50))
-    motor.terminar_descanso(reloj.ahora())  # faltaban 4 min 10 s
-    assert motor.estado is Estado.ENTRE_BLOQUES
+    motor.volver(reloj.ahora())  # faltaban 4 min 10 s
+    assert (motor.estado, motor.bloque) == (Estado.BLOQUE, 2)  # sin pasos intermedios
     assert motor.descanso_guardado == m(5)
 
-    motor.empezar(reloj.ahora())
     correr(motor, reloj, m(25))  # 25 min: tocan 5, más los 5 guardados
     assert motor.descanso_que_toca(reloj.ahora()) == m(10)
     motor.descansar(reloj.ahora())
@@ -58,12 +57,12 @@ def test_lo_guardado_que_no_se_usa_sigue_guardado(reloj):
     motor = Motor()
     hasta_el_descanso(motor, reloj, m(25))
     correr(motor, reloj, m(5))
-    motor.terminar_descanso(reloj.ahora())
+    motor.volver(reloj.ahora())
     assert motor.descanso_guardado == m(5)
 
     hasta_el_descanso(motor, reloj, m(0))  # 5 + 5 guardados
     correr(motor, reloj, m(2))
-    motor.terminar_descanso(reloj.ahora())
+    motor.volver(reloj.ahora())
     assert motor.descanso_guardado == m(8)
 
 
@@ -71,17 +70,26 @@ def test_el_descanso_entero_no_guarda_nada(reloj):
     motor = Motor()
     hasta_el_descanso(motor, reloj, m(25))
     correr(motor, reloj, m(10))
+    assert motor.estado is Estado.ENTRE_BLOQUES  # si se cumple solo, espera a que confirmes
+    correr(motor, reloj, m(30))
     assert motor.estado is Estado.ENTRE_BLOQUES
-    motor.terminar_descanso(reloj.ahora())
+    motor.empezar(reloj.ahora())
     assert motor.descanso_guardado == m(0)
+
+
+def test_volver_justo_cuando_se_cumple_tambien_empieza_el_bloque(reloj):
+    motor = Motor()
+    hasta_el_descanso(motor, reloj, m(0))
+    correr(motor, reloj, s(299))
+    motor.volver(reloj.avanzar(s(2)))  # el clic llega un segundo tarde
+    assert (motor.estado, motor.bloque, motor.descanso_guardado) == (Estado.BLOQUE, 2, m(0))
 
 
 def test_lo_guardado_no_cuenta_como_estudio_ni_como_descanso_hecho(reloj):
     motor = Motor()
     hasta_el_descanso(motor, reloj, m(25))
     correr(motor, reloj, m(4))
-    motor.terminar_descanso(reloj.ahora())
-    motor.empezar(reloj.ahora())
+    motor.volver(reloj.ahora())
     correr(motor, reloj, m(25))
     motor.salir(reloj.ahora())
     descansos = [t.duracion for t in motor.tramos if t.tipo is TipoTramo.DESCANSO]
@@ -93,7 +101,7 @@ def test_con_descanso_largo_tambien_se_suma(reloj):
     motor = Motor(Config(bloques_por_ciclo=2))
     hasta_el_descanso(motor, reloj, m(0))  # 5
     correr(motor, reloj, m(1))
-    motor.terminar_descanso(reloj.ahora())  # guarda 4
+    motor.volver(reloj.ahora())  # guarda 4
     hasta_el_descanso(motor, reloj, m(0))  # el largo: 15 + 4
     assert motor.duracion_descanso == m(19)
 
@@ -102,7 +110,7 @@ def test_la_hora_de_terminar_cuenta_lo_guardado(reloj):
     motor = Motor(objetivo=m(100))
     hasta_el_descanso(motor, reloj, m(25))
     correr(motor, reloj, m(2))
-    motor.terminar_descanso(reloj.ahora())
+    motor.volver(reloj.ahora())
     pasos = motor.proyeccion(reloj.ahora())
     primero = next(p for p in pasos if p.tipo is TipoPaso.DESCANSO)
     sin_guardar = Motor(objetivo=m(50)).proyeccion(reloj.ahora())
@@ -118,8 +126,7 @@ def con_cinco_guardados(reloj, **opciones):
     motor = Motor(**opciones)
     hasta_el_descanso(motor, reloj, m(25))
     correr(motor, reloj, m(5))
-    motor.terminar_descanso(reloj.ahora())
-    motor.empezar(reloj.ahora())
+    motor.volver(reloj.ahora())
     assert motor.descanso_guardado == m(5)
     return motor
 
@@ -155,8 +162,7 @@ def test_a_mitad_de_bloque_no_se_puede_descansar_sin_fin(reloj):
     while motor.puede_descansar:
         motor.descansar(reloj.ahora())
         correr(motor, reloj, s(59))
-        motor.terminar_descanso(reloj.ahora())
-        motor.empezar(reloj.ahora())
+        motor.volver(reloj.ahora())
         correr(motor, reloj, s(10))
         descansos += 1
         assert descansos <= 5

@@ -28,7 +28,7 @@ EN_EL_DESCANSO = (
     "Levántate y asómate a la ventana",
 )
 PRINCIPAL = {
-    Estado.DESCANSO: "terminar_descanso",
+    Estado.DESCANSO: "volver",
     Estado.ENTRE_BLOQUES: "empezar",
     Estado.PAUSA: "reanudar",
 }
@@ -59,6 +59,8 @@ class Marcha(QWidget):
         self.programas = parrafo()
         self.notas = Notas(control)
         self.principal = boton("", self.hacer_principal, macizo=True, alto=64)
+        # Tras «Volver ya» puede salir «Descansar» en el mismo sitio: un doble clic no lo pulsa.
+        self.principal.mouseDoubleClickEvent = lambda _: None
         for pieza in (self.principal, self.notas):  # al esconderse dejan su hueco
             politica = pieza.sizePolicy()
             politica.setRetainSizeWhenHidden(True)
@@ -148,12 +150,7 @@ class Marcha(QWidget):
             else:
                 detalle = f"{largo(motor.trabajado(ahora))} sin descansar"
         elif estado is Estado.ENTRE_BLOQUES:
-            guardado = motor.descanso_guardado
-            detalle = (
-                f"Guardas {largo(guardado)} de descanso"
-                if guardado > timedelta(0)
-                else "Se acabó el descanso"
-            )
+            detalle = "Se acabó el descanso"
         elif estado is Estado.PAUSA:
             detalle = "El PC se suspendió"
         self.detalle.setText(detalle)

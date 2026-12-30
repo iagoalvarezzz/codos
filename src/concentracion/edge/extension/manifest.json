@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Codos",
   "description": "Bloquea las webs que elijas mientras el temporizador está en marcha.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArgXR0q8048aJmvOBh7QhoX8q/+OFpMtZ+Q3qwoET/0K9nGvLrDhjt+p7aV5PkSy2bZJRUfLMlGUJtMZPQW7tkWcYmITWDNy495b/H8IUiw8dejqeHaGEbo7nkgHQ1HEvOdgfo7j5H+MqbVcRbG2hRelphqFRbAQO5BZM+9HpX+/Y5BY/HfWo4Qs5AWr3hmSMutyHpFZG+6MfSEZBi4GCVrqHysdRpBbrUynPUvUEyx7ZXPyraP3j2o/7g31mnN5MJT95IDExVkba3VfOEAGSUUYGhSMCbLaDXt0ONERZfYsCyGkR6nYwRw1BeymFfHlcD/p8vtjWVVuIGd5EJ/jv+wIDAQAB",
   "icons": {

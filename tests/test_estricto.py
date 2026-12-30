@@ -95,24 +95,25 @@ def test_suspender_o_descansar_no_lo_salta(estricto, estado, minutos):
         estricto.pasar(m(20))
         marcha.principal.click()
     if estado == "entre_bloques":
-        marcha.principal.click()
+        estricto.pasar(m(5))
     assert estricto.control.motor.estado.value == estado
     marcha.boton_terminar.click()
     assert estricto.pantalla is estricto.ventana.salida
 
 
-@pytest.mark.parametrize("vuelve", [False, True])
-def test_descansar_a_mitad_de_bloque_no_lo_salta(estricto, vuelve):
+@pytest.mark.parametrize("se_cumple", [False, True])
+def test_descansar_a_mitad_de_bloque_no_lo_salta(estricto, se_cumple):
     marcha = estricto.ventana.marcha
     estricto.empezar()  # sin horas previstas, solo cuesta salir a mitad de bloque
     estricto.pasar(m(25))
-    for _ in range(3):  # descansar, volver ya y seguir
+    for _ in range(2):  # descansar y volver ya
         marcha.principal.click()
     assert estricto.control.cuesta_salir
     estricto.pasar(m(5))
     marcha.principal.click()
-    if vuelve:
-        marcha.principal.click()
+    if se_cumple:
+        estricto.pasar(m(5))
+        assert estricto.control.motor.estado is Estado.ENTRE_BLOQUES
     assert estricto.control.motor.a_medias
     marcha.boton_terminar.click()
     assert estricto.pantalla is estricto.ventana.salida

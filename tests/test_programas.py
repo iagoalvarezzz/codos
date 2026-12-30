@@ -251,7 +251,8 @@ def test_el_descanso_libera_y_al_volver_se_cierra(con_discord):
     assert not banco.ventana.aviso.isVisible()
     banco.segundos(60)
     assert banco.sistema.pedidos == []
-    marcha.hacer_principal()
+    banco.pasar(m(4))
+    banco.segundos(1)  # los 3 segundos de tiempo extra alargan un poco el descanso
     assert banco.control.motor.estado is Estado.ENTRE_BLOQUES
     banco.segundos(3)
     assert banco.ventana.aviso.isVisible() and banco.sistema.pedidos == []
