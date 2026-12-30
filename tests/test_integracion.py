@@ -3,7 +3,8 @@
 from datetime import timedelta
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt
+from PySide6.QtGui import QEnterEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
 from ayudas import m
@@ -306,6 +307,10 @@ def test_el_menos_sale_al_pasar_por_encima(con_bandeja, qtbot):
     assert v.mini.grab().toImage() != sin_raton
     QApplication.sendEvent(v.mini, QEvent(QEvent.Type.Leave))
     assert v.mini.grab().toImage() == sin_raton
+    # Al entrar de golpe, sin ningún movimiento después.
+    sitio = QPointF(CENTRO)
+    QApplication.sendEvent(v.mini, QEnterEvent(sitio, sitio, sitio))
+    assert v.mini.grab().toImage() != sin_raton
 
 
 def test_el_mini_se_puede_quitar(con_bandeja):

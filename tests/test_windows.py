@@ -228,4 +228,8 @@ def test_el_punto_se_queda_quieto_con_el_raton_de_verdad(banco, sistema, qtbot, 
         assert es_nuestro(x, y) and es_nuestro(x + 12, y)
         # Plegado, lo de alrededor es del programa de debajo.
         assert es_nuestro(x + 60, y) is not plegado
+    clic(x, y)
+    for destino, encima in ((x + 80, False), (x, True), (600, False), (x, True)):
+        user32.SetCursorPos(destino, y)
+        qtbot.waitUntil(lambda e=encima: mini._encima is e)
     assert not v.isVisible()

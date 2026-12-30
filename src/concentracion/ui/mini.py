@@ -188,10 +188,7 @@ class Mini(QWidget):
 
     def mouseMoveEvent(self, evento) -> None:
         if self._agarre is None:
-            if not self.plegado:
-                self._encima = self._en_el_punto(evento.position().toPoint())
-                self.setToolTip("Minimizar" if self._encima else "")
-                self.update()
+            self._mirar(evento.position().toPoint())
             return
         raton = evento.globalPosition().toPoint()
         destino = raton - self._agarre
@@ -210,6 +207,16 @@ class Mini(QWidget):
             self.plegar(not self.plegado)
         else:
             self.abrir.emit()
+
+    def _mirar(self, sitio: QPoint) -> None:
+        if not self.plegado:
+            self._encima = self._en_el_punto(sitio)
+            self.setToolTip("Minimizar" if self._encima else "")
+            self.update()
+
+    def enterEvent(self, evento) -> None:
+        # Si el ratón entra de golpe, Windows no manda además un movimiento.
+        self._mirar(evento.position().toPoint())
 
     def leaveEvent(self, _evento) -> None:
         self._encima = False
