@@ -20,6 +20,7 @@ if sys.platform != "win32":
 import winreg
 
 from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QWidget
 
 from concentracion.sistema import avisar_a_la_abierta, windows
 from concentracion.sistema.windows import SistemaWindows, kernel32, user32
@@ -158,7 +159,7 @@ def test_el_mini_sale_detras_de_otro_programa(banco, sistema, qtbot, otro_progra
     # Con el mini encima del propio reloj no se tapa a sí mismo.
     otro_programa(0, 0, 700, 740)
     qtbot.waitUntil(v.mini.isVisible)
-    v.mini.move(v.mapToGlobal(v.marcha.contador.mapTo(v, v.marcha.contador.rect().topLeft())))
+    v.mini.colocar(v.marcha.contador.mapToGlobal(v.marcha.contador.rect().center()))
     for _ in range(10):
         qtbot.wait(100)
         assert v.mini.isVisible()
@@ -166,9 +167,64 @@ def test_el_mini_sale_detras_de_otro_programa(banco, sistema, qtbot, otro_progra
     # Un clic de verdad en el mini trae la ventana delante de la otra.
     zona = wintypes.RECT()
     user32.GetWindowRect(int(v.mini.winId()), ctypes.byref(zona))
-    user32.SetCursorPos((zona.left * 3 + zona.right) // 4, (zona.top + zona.bottom) // 2)
+    cifras = zona.left * 3 + zona.right if v.mini.a_la_izquierda else zona.left + zona.right * 3
+    user32.SetCursorPos(cifras // 4, (zona.top + zona.bottom) // 2)
     user32.mouse_event(RATON_BAJA, 0, 0, 0, 0)
     user32.mouse_event(RATON_SUBE, 0, 0, 0, 0)
     qtbot.waitUntil(v.isActiveWindow)
     qtbot.waitUntil(lambda: not v.mini.isVisible())
     assert user32.GetForegroundWindow() == int(v.winId())
+
+
+def test_el_punto_se_queda_quieto_con_el_raton_de_verdad(banco, sistema, qtbot, otro_programa):
+    v = Ventana(banco.control, sistema=sistema, edge=banco.edge)
+    qtbot.addWidget(v, before_close_func=lambda _: banco.soltar())
+    banco.ventana.hide()
+    v.show()
+    v.empezar("Física", "")
+    otro_programa(0, 0, 700, 700)
+    v.hide()
+    qtbot.waitUntil(v.mini.isVisible)
+    mini = v.mini
+
+    def punto():
+        zona = wintypes.RECT()
+        user32.GetWindowRect(int(mini.winId()), ctypes.byref(zona))
+        return (zona.left + zona.right) // 2, (zona.top + zona.bottom) // 2
+
+    def boton(que):
+        user32.mouse_event(que, 0, 0, 0, 0)
+        qtbot.wait(60)
+
+    def clic(x, y):
+        user32.SetCursorPos(x, y)
+        boton(RATON_BAJA)
+        boton(RATON_SUBE)
+
+    def es_nuestro(x, y):
+        encima = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x, y)), windows.GA_ROOT)
+        return QWidget.find(encima) is mini
+
+    # Visible para Qt todavía no es pintado: hasta entonces el clic lo atraviesa.
+    qtbot.waitUntil(lambda: es_nuestro(*punto()))
+    clic(*punto())
+    qtbot.waitUntil(lambda: mini.plegado and mini._abierto == 0)
+    # Hasta el borde izquierdo, donde solo cabe hacia la derecha.
+    x, y = punto()
+    user32.SetCursorPos(x, y)
+    boton(RATON_BAJA)
+    for paso in range(1, 11):
+        user32.SetCursorPos(x - x * paso // 10, y + (300 - y) * paso // 10)
+        qtbot.wait(20)
+    boton(RATON_SUBE)
+    x, y = sitio = punto()
+    assert x < 60 and abs(y - 300) < 5 and mini.plegado
+
+    for plegado in (False, True, False, True):
+        clic(x, y)
+        qtbot.waitUntil(lambda a=float(not plegado): mini._abierto == a)
+        assert mini.plegado is plegado and punto() == sitio
+        assert es_nuestro(x, y)
+        # Plegado, lo de alrededor es del programa de debajo.
+        assert es_nuestro(x + 60, y) is not plegado
+    assert not v.isVisible()
