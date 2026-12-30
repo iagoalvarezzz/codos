@@ -205,6 +205,8 @@ def test_el_punto_se_queda_quieto_con_el_raton_de_verdad(banco, sistema, qtbot, 
         encima = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x, y)), windows.GA_ROOT)
         return QWidget.find(encima) is mini
 
+    # Visible para Qt todavía no es pintado: hasta entonces el clic lo atraviesa.
+    qtbot.waitUntil(lambda: es_nuestro(*punto()))
     clic(*punto())
     qtbot.waitUntil(lambda: mini.plegado and mini._abierto == 0)
     # Hasta el borde izquierdo, donde solo cabe hacia la derecha.
