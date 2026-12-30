@@ -22,10 +22,10 @@ import winreg
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 
+from concentracion.control import MINI
 from concentracion.sistema import avisar_a_la_abierta, windows
 from concentracion.sistema.windows import SistemaWindows, kernel32, user32
-from concentracion.ui.dibujo import HOJA
-from concentracion.ui.mini import AIRE, LADO, MARCO
+from concentracion.ui.mini import MARCO
 from concentracion.ui.ventana import Ventana
 
 TECLA_ARRIBA = 0x0002
@@ -131,8 +131,15 @@ def ventana_de(titulo):
     return user32.FindWindowW(None, titulo)
 
 
+def poner(control, puesto):
+    """Deja el mini contador con eso puesto y lo demás quitado."""
+    for clave in MINI:
+        if control.del_mini(clave) != (clave in puesto):
+            control.alternar_del_mini(clave)
+
+
 def test_el_mini_sale_detras_de_otro_programa(banco, sistema, qtbot, otro_programa):
-    banco.control.mini_dibujo = False
+    poner(banco.control, ("mini_reloj",))
     v = Ventana(banco.control, sistema=sistema, edge=banco.edge)
     qtbot.addWidget(v, before_close_func=lambda _: banco.soltar())
     banco.ventana.hide()
@@ -196,8 +203,23 @@ def es_de(ventana, x, y):
     return QWidget.find(encima) is ventana
 
 
-def test_el_punto_se_queda_quieto_con_el_raton_de_verdad(banco, sistema, qtbot, otro_programa):
-    banco.control.mini_dibujo = False
+# Qué lleva puesto y, desde el centro de la figura, qué es del contador y qué de lo de debajo.
+CON_RELOJ = MARCO // 2 + 12
+FORMAS = [
+    (("mini_dibujo", "mini_relleno"), [(0, 0), (-60, 0), (60, 60)], [(-69, -69), (0, CON_RELOJ)]),
+    (("mini_dibujo", "mini_relleno", "mini_reloj"), [(0, 0), (0, CON_RELOJ)], [(-69, -69)]),
+    (("mini_dibujo",), [(0, 0), (-60, 0), (-30, 50)], [(0, CON_RELOJ)]),
+    (("mini_dibujo", "mini_reloj"), [(0, 0), (-60, 0), (0, CON_RELOJ)], [(75, 0)]),
+    ((), [(0, 0), (12, 0)], [(-60, 0), (60, 0)]),
+    (("mini_reloj",), [(0, 0), (12, 0), (-60, 0)], [(60, 0)]),
+]
+
+
+@pytest.mark.parametrize(("puesto", "suyo", "de_debajo"), FORMAS)
+def test_el_mini_con_el_raton_de_verdad(
+    banco, sistema, qtbot, otro_programa, puesto, suyo, de_debajo
+):
+    poner(banco.control, puesto)
     v = Ventana(banco.control, sistema=sistema, edge=banco.edge)
     qtbot.addWidget(v, before_close_func=lambda _: banco.soltar())
     banco.ventana.hide()
@@ -208,73 +230,25 @@ def test_el_punto_se_queda_quieto_con_el_raton_de_verdad(banco, sistema, qtbot, 
     qtbot.waitUntil(v.mini.isVisible)
     mini = v.mini
 
-    def punto():
+    def centro():
         zona = wintypes.RECT()
         user32.GetWindowRect(int(mini.winId()), ctypes.byref(zona))
-        return (zona.left + zona.right) // 2, (zona.top + zona.bottom) // 2
+        return zona.left + mini.CENTRO.x(), zona.top + mini.CENTRO.y()
 
     # Visible para Qt todavía no es pintado: hasta entonces el clic lo atraviesa.
-    qtbot.waitUntil(lambda: es_de(mini, *punto()))
-    clic(qtbot, *punto())
-    qtbot.waitUntil(lambda: mini.plegado and mini._abierto == 0)
-    # Hasta el borde izquierdo, donde solo cabe hacia la derecha.
-    x, y = punto()
+    qtbot.waitUntil(lambda: es_de(mini, *centro()))
+    x, y = centro()
     user32.SetCursorPos(x, y)
     boton(qtbot, RATON_BAJA)
     for paso in range(1, 11):
-        user32.SetCursorPos(x - x * paso // 10, y + (300 - y) * paso // 10)
+        user32.SetCursorPos(x + (400 - x) * paso // 10, y + (300 - y) * paso // 10)
         qtbot.wait(20)
     boton(qtbot, RATON_SUBE)
-    x, y = sitio = punto()
-    assert x < 60 and abs(y - 300) < 5 and mini.plegado
-
-    for plegado in (False, True, False, True):
-        clic(qtbot, x, y)
-        qtbot.waitUntil(lambda a=float(not plegado): mini._abierto == a)
-        assert mini.plegado is plegado and punto() == sitio
-        # Al empezar la espiral no llega ahí, pero se tiene que poder pulsar.
-        assert es_de(mini, x, y) and es_de(mini, x + 12, y)
-        # Plegado, lo de alrededor es del programa de debajo.
-        assert es_de(mini, x + 60, y) is not plegado
-    clic(qtbot, x, y)
-    qtbot.waitUntil(lambda: mini._abierto == 1)
-    for destino, encima in ((x + 80, False), (x, True), (600, False), (x, True)):
-        user32.SetCursorPos(destino, y)
-        qtbot.wait(100)  # si vuelve antes de que Windows lo vea, no se ha movido
-        qtbot.waitUntil(lambda e=encima: mini._encima is e)
-    assert not v.isVisible()
-
-
-def test_el_dibujo_se_pulsa_con_el_raton_de_verdad(banco, sistema, qtbot, otro_programa):
-    v = Ventana(banco.control, sistema=sistema, edge=banco.edge)
-    qtbot.addWidget(v, before_close_func=lambda _: banco.soltar())
-    banco.ventana.hide()
-    v.show()
-    v.empezar("Física", "")
-    otro_programa(0, 0, 700, 700)
-    v.hide()
-    qtbot.waitUntil(v.mini.isVisible)
-    mini = v.mini
-
-    def esquina():
-        zona = wintypes.RECT()
-        user32.GetWindowRect(int(mini.winId()), ctypes.byref(zona))
-        return zona.left, zona.top
-
-    # Acaba de empezar: solo está la punta del lápiz.
-    lapiz = mini.CENTRO + (mini.figura._hecho()[2] * (LADO / HOJA)).toPoint()
-    izquierda, arriba = sitio = esquina()
-    x, y = izquierda + lapiz.x(), arriba + lapiz.y()
-    pie = izquierda + mini.CENTRO.x(), arriba + mini.height() - 8
-    qtbot.waitUntil(lambda: es_de(mini, x, y))
-    for plegado in (True, False, True, False):
-        clic(qtbot, x, y)
-        qtbot.waitUntil(lambda a=float(not plegado): mini._abierto == a)
-        qtbot.wait(50)
-        assert mini.plegado is plegado and esquina() == sitio
-        # Dentro del marco se puede coger por cualquier sitio.
-        assert es_de(mini, x, y) and es_de(mini, izquierda + 8, arriba + MARCO // 2)
-        assert es_de(mini, *pie) is not plegado  # plegado, es del programa de debajo
-    assert not v.isVisible()
-    clic(qtbot, izquierda + mini.CENTRO.x(), arriba + AIRE + LADO + 14)  # en el tiempo
+    x, y = centro()
+    assert abs(x - 400) < 5 and abs(y - 300) < 5
+    assert not v.isVisible()  # moverlo no es pulsarlo
+    assert [es_de(mini, x + a, y + b) for a, b in suyo] == [True] * len(suyo)
+    assert [es_de(mini, x + a, y + b) for a, b in de_debajo] == [False] * len(de_debajo)
+    a, b = suyo[-1]
+    clic(qtbot, x + a, y + b)
     qtbot.waitUntil(lambda: v.isVisible() and not mini.isVisible())

@@ -230,12 +230,12 @@ class Ventana(QMainWindow):
         self.menu.addAction("Salir", self._pedir_salir)
 
     def _crear_mini(self) -> None:
-        """El que se haya elegido en los ajustes, en su último sitio."""
-        preferencia = self.control.preferencia
-        plegado = preferencia("mini_punto") == "1"
+        """Como se haya elegido en los ajustes, en su último sitio."""
+        preferencia, elegido = self.control.preferencia, self.control.del_mini
         lugar = preferencia("mini_lugar")
-        if self.control.mini_dibujo:
-            self.mini = MiniDibujo(self.menu, self._sacar_dibujo, plegado)
+        relleno, reloj = elegido("mini_relleno"), elegido("mini_reloj")
+        if elegido("mini_dibujo"):
+            self.mini = MiniDibujo(self.menu, self._sacar_dibujo, relleno, reloj)
             if propio := preferencia("mini_lugar_dibujo"):
                 self.mini.colocar(QPoint(*map(int, propio.split(","))))
             elif lugar:
@@ -244,7 +244,7 @@ class Ventana(QMainWindow):
             else:
                 self.mini.colocar(None)
         else:
-            self.mini = MiniEspiral(self.menu, plegado)
+            self.mini = MiniEspiral(self.menu, reloj)
             if lugar:
                 x, y, a_la_izquierda = map(int, lugar.split(","))
                 self.mini.a_la_izquierda = bool(a_la_izquierda)
@@ -256,11 +256,10 @@ class Ventana(QMainWindow):
             else:
                 self.mini.colocar(None)
         self.mini.abrir.connect(self.abrir)
-        self.mini.cambiado.connect(self._recordar_mini)
+        self.mini.movido.connect(self._recordar_mini)
 
     def _recordar_mini(self) -> None:
         mini, guardar = self.mini, self.control.guardar_preferencia
-        guardar("mini_punto", str(int(mini.plegado)))
         sitio = f"{mini.centro.x()},{mini.centro.y()}"
         if isinstance(mini, MiniDibujo):
             guardar("mini_lugar_dibujo", sitio)

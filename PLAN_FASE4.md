@@ -108,6 +108,13 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Esquinas y dibujo por defecto (0.10.1).** Sin el fondo, al empezar solo se veía un punto y no había forma de saber cuánto iba a ocupar el dibujo. Ahora cuatro esquinas marcan siempre su sitio, 140 × 140 píxeles, y dentro se puede coger por cualquier parte. A cambio, ahí los clics ya no llegan al programa de debajo. No es un contorno entero porque la línea pasaría por encima del texto. De fábrica viene el dibujo, también para quien actualice sin haber elegido figura; quien haya elegido conserva la suya.
 
+**Todo se elige en los ajustes (0.11.0).** Pidió que el aspecto del mini contador no cambie al pulsarlo. Ahora pulsarlo en cualquier parte abre la ventana y arrastrarlo lo mueve. Sustituye a lo de plegar y desplegar de los apartados anteriores, también en la espiral, para que las dos figuras se usen igual.
+
+- **Fondo.** Relleno, como viene, o cuatro esquinas. La espiral no lo lleva: sola no tiene fondo y con el tiempo va siempre en su pastilla, así que con ella esta línea no sale.
+- **Reloj.** Viene quitado. Sin él, el tiempo sale al dejar el ratón encima. Con las esquinas, las cifras llevan una pastilla debajo, porque sobre el texto de otro programa no se leían.
+- **Sitio.** Quitar o poner el tiempo no mueve la figura, salvo que ya no quepa en la pantalla.
+- **Al actualizar.** Se empieza con el fondo y sin el tiempo, se tuviera plegado o no.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.
