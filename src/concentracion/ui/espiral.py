@@ -10,9 +10,9 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QRadialGradient
 # por mucho que gire, siempre queda sitio para otra.
 VUELTA = 1.85
 CONTORNO = 2.6  # la separa de lo que haya debajo
-FUERA = 17.0  # radio de la punta con el bloque cumplido
-DENTRO = 7.0  # y al empezar
-NUCLEO = 2.3
+FUERA = 26.0  # radio de la punta con el bloque cumplido
+DENTRO = 16.0  # y al empezar
+NUCLEO = 3.2
 CRECE = log(VUELTA) / tau
 GRUESO = 1 - 1 / sqrt(VUELTA)
 
