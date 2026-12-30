@@ -237,7 +237,7 @@ def test_atrasar_la_hora_entre_bloques_no_solapa_tramos(reloj):
 
 # Secuencias aleatorias
 
-ACCIONES = ["empezar", "descansar", "terminar_descanso", "reanudar", "suspender"]
+ACCIONES = ["empezar", "descansar", "volver", "reanudar", "suspender"]
 
 
 @settings(max_examples=400, deadline=None)

@@ -153,7 +153,6 @@ def test_el_descanso_invita_a_levantarse(banco):
         vistas.append(marcha.invitacion.text())
         marcha.principal.click()
         assert not marcha.invitacion.isVisible()
-        marcha.principal.click()
     assert all(v.startswith("Levántate") for v in vistas)
     assert len(set(vistas)) == 3
 

@@ -89,9 +89,7 @@ def test_bloquea_al_estudiar_y_no_en_el_descanso(con_webs):
     assert pide(banco) is None
     banco.sistema.se_suspende.emit()
     assert banco.control.motor.estado is Estado.DESCANSO  # el descanso no se congela
-    marcha.hacer_principal()
-    assert pide(banco) == "entre_bloques"
-    marcha.hacer_principal()
+    marcha.hacer_principal()  # «Volver ya»
     assert pide(banco) == "bloque"
     banco.ventana.marcha.boton_terminar.click()
     assert pide(banco) is None

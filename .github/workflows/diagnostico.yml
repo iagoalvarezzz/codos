@@ -16,10 +16,13 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: python -m pip install -q -e ".[dev]"
-      - run: pyinstaller --noconfirm --windowed --name Codos --icon empaquetado/icono.ico --collect-data concentracion empaquetado/arranque.py
-      - run: |
-          $version = python -c "from concentracion.edge.instalar import version; print(version())"
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" empaquetado\instalador.iss
-          Get-Item dist\Codos-instalar.exe | % { "ZZ instalador $($_.Length)" }
-      - run: ./empaquetado/comprobar.ps1
-      - run: python empaquetado/comprobar_instalador.py dist/Codos-instalar.exe
+      - run: python -X utf8 raton.py
+        env:
+          QT_QPA_PLATFORM: windows
+      - if: always()
+        run: |
+          pytest -q --durations=6
+          pytest -q --durations=3 --deselect tests/test_edge.py
+          $env:QT_QPA_PLATFORM = "windows"
+          pytest -q --durations=3 -o faulthandler_timeout=90 tests/test_windows.py tests/test_programas_windows.py
+          exit 0

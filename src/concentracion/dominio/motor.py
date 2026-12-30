@@ -83,7 +83,7 @@ class Motor:
         self._avisos_extra = 0
         # Minutos enteros que sobraron de los descansos al pulsar «Volver ya».
         self.descanso_guardado = CERO
-        # Si el descanso en curso, o el que se acaba de terminar, ha interrumpido un bloque.
+        # Si el descanso en curso, o el que se acaba de cumplir, ha interrumpido un bloque.
         self.a_medias = False
         self.cambiar_objetivo(objetivo)
 
@@ -241,10 +241,11 @@ class Motor:
         self._abrir(Estado.DESCANSO, fin, ahora)
         return avisos
 
-    def terminar_descanso(self, ahora: Instante) -> list[Aviso]:
+    def volver(self, ahora: Instante) -> list[Aviso]:
+        """Corta el descanso y sigue estudiando. Si se cumple solo, espera a `empezar`."""
         avisos = self.actualizar(ahora)
-        if self.estado is not Estado.ENTRE_BLOQUES:
-            self._exigir("terminar el descanso", Estado.DESCANSO)
+        if self.estado is not Estado.ENTRE_BLOQUES:  # por si se ha cumplido justo antes del clic
+            self._exigir("volver", Estado.DESCANSO)
             self._cerrar(ahora)
             # Volver antes de tiempo guarda lo que faltaba. A mitad de bloque, cada minuto
             # empezado se gasta: redondeando hacia arriba se podría descansar sin fin.
@@ -253,7 +254,7 @@ class Motor:
                 sobra // MINUTO * MINUTO if self.a_medias else minutos_hacia_arriba(sobra)
             )
             self.estado = Estado.ENTRE_BLOQUES
-        return avisos
+        return avisos + self.empezar(ahora)
 
     def reanudar(self, ahora: Instante) -> list[Aviso]:
         avisos = self.actualizar(ahora)

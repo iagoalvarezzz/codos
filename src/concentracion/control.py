@@ -176,7 +176,7 @@ class Control:
         return avisos
 
     def accion(self, nombre: str) -> list[Aviso]:
-        """Ejecuta «empezar», «descansar», «terminar_descanso», «reanudar» o «suspender».
+        """Ejecuta «empezar», «descansar», «volver», «reanudar» o «suspender».
 
         Si el estado cambió justo antes del clic, la acción se ignora.
         """
