@@ -60,7 +60,7 @@ def test_las_cifras_grandes_salen_enteras(qtbot, clase, maximo, contenido):
 @pytest.mark.parametrize("tiempo", ["18:20", "1:04:30"])
 @pytest.mark.parametrize("rotulo", ["Siguiente bloque", "Tiempo extra", "Bloque 12"])
 def test_el_texto_del_mini_no_toca_el_punto_ni_se_sale(qtbot, rotulo, tiempo, a_la_izquierda):
-    mini = MiniEspiral(None)
+    mini = MiniEspiral(None, reloj=True)
     qtbot.addWidget(mini)
     mini.poner(rotulo, tiempo, negro=True, parte=1.0)
     mini.a_la_izquierda = a_la_izquierda

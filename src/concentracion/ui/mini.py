@@ -1,9 +1,9 @@
-"""Mini contador: el tiempo a la vista cuando la ventana no lo está."""
+"""Mini contador: lo que se lleva de bloque a la vista cuando la ventana no lo está."""
 
 from collections.abc import Callable
+from itertools import product
 
 from PySide6.QtCore import (
-    QEasingCurve,
     QElapsedTimer,
     QMargins,
     QPoint,
@@ -13,10 +13,17 @@ from PySide6.QtCore import (
     QSize,
     Qt,
     QTimer,
-    QVariantAnimation,
     Signal,
 )
-from PySide6.QtGui import QColor, QFontMetricsF, QGuiApplication, QPainter, QPainterPath, QPen
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QGuiApplication,
+    QPainter,
+    QPainterPath,
+    QPen,
+)
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from .dibujo import HOJA, Dibujo
@@ -24,38 +31,36 @@ from .espiral import Espiral
 from .estilo import AMARILLO, TINTA, titular
 
 MARGEN = 20
-DESPLEGAR_MS = 180
 # Cada cuánto se pinta la figura: en el tiempo extra avanza sin parar; antes, solo late.
 DEPRISA_MS, DESPACIO_MS = 40, 100
 
-# Radio de la espiral cuando está completa y, desplegado, del extremo redondo que la rodea.
+# Radio de la espiral cuando está completa y, con el tiempo, del extremo redondo que la rodea.
 PUNTO = 29
 AGARRE = 19  # lo que se puede pulsar aunque la espiral esté empezando
 EXTREMO = 34
 ANCHO = 192
-# La ventana tiene la espiral en el centro y sitio para desplegarse a los dos lados.
+# La ventana tiene la espiral en el centro y sitio para el tiempo a los dos lados.
 CENTRO = QPoint(ANCHO - EXTREMO, EXTREMO)
 
 
 class Mini(QWidget):
-    """Una figura que cambia con el tiempo y, desplegado, también las cifras.
+    """Una figura que cambia con el tiempo y, si se pide en los ajustes, también las cifras.
 
-    La ventana no cambia de tamaño: así desplegar no mueve la figura ni un píxel. Lo transparente
-    deja pasar el ratón a lo de debajo.
+    Pulsarlo abre la ventana y arrastrarlo lo mueve. Cómo es solo se cambia en los ajustes.
     """
 
     CENTRO: QPoint  # el de la figura, dentro de la ventana
-    VENTANA: QSize
     ZONA: QRect  # lo que hay que volver a pintar cuando la figura se mueve
     ESQUINA: int  # radio de las del fondo
-    PRISA: float  # al desplegarse, cuánto antes que del todo es opaco el fondo
     # Si un descanso a mitad de bloque enseña la figura solo hasta donde se había llegado.
     desde_lo_hecho = False
 
     abrir = Signal()
-    cambiado = Signal()  # de sitio, de lado o de forma: hay que recordarlo
+    movido = Signal()
 
-    def __init__(self, menu: QMenu, figura: Espiral | Dibujo, plegado: bool = False) -> None:
+    def __init__(
+        self, menu: QMenu, figura: Espiral | Dibujo, medida: QSize, relleno: bool, reloj: bool
+    ) -> None:
         super().__init__(
             None,
             Qt.WindowType.Tool
@@ -69,19 +74,15 @@ class Mini(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips)
         self.setWindowTitle("Mini contador")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMouseTracking(True)
-        self.setFixedSize(self.VENTANA)
-        self.plegado = plegado
+        self.setFixedSize(medida)
         self.figura = figura
+        self.relleno = relleno
+        self.reloj = reloj
         self._menu = menu
         self._rotulo = self._tiempo = ""
         self._negro = True
         self._agarre: QPoint | None = None
         self._arrastrando = False
-        self._abierto = 0.0 if plegado else 1.0
-        self._animacion = QVariantAnimation(self)
-        self._animacion.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._animacion.valueChanged.connect(self._desplegar_hasta)
         self._desde = QElapsedTimer()
         self._pulso = QTimer(self)
         self._pulso.timeout.connect(self._mover_figura)
@@ -101,7 +102,7 @@ class Mini(QWidget):
         if nuevo != (self._rotulo, self._tiempo, self._negro):
             self._rotulo, self._tiempo, self._negro = nuevo
             self.setAccessibleName(f"{rotulo}, {tiempo}")
-            if self.plegado:
+            if not self.reloj:
                 self.setToolTip(self.accessibleName())
             self.update()
 
@@ -127,7 +128,7 @@ class Mini(QWidget):
         self._mover(centro, margen=margen)
 
     def _elegir_lado(self, centro: QPoint) -> None:
-        """Hacia dónde se despliega, si puede ser hacia más de uno."""
+        """A qué lado va el tiempo, si puede ir a más de uno."""
 
     def _hueco(self) -> QMargins:
         """Lo que tiene que caber en la pantalla alrededor del centro."""
@@ -139,7 +140,7 @@ class Mini(QWidget):
         return pantalla.availableGeometry()
 
     def _mover(self, centro: QPoint, raton: QPoint | None = None, margen: int = 0) -> None:
-        """Sin salirse de la pantalla. Plegado, deja hueco para poder desplegarse ahí mismo."""
+        """Sin salirse de la pantalla."""
         zona = self._zona(raton or centro).marginsRemoved(self._hueco() + margen)
         x = min(max(centro.x(), zona.left()), zona.right())
         y = min(max(centro.y(), zona.top()), zona.bottom())
@@ -156,38 +157,14 @@ class Mini(QWidget):
         super().hideEvent(evento)
         self._pulso.stop()
 
-    # Plegar y desplegar
-
-    def plegar(self, plegado: bool) -> None:
-        if not plegado:
-            self._elegir_lado(self.centro)
-        self.plegado = plegado
-        self._mover(self.centro)
-        self.setToolTip(self.accessibleName() if plegado else "")
-        self._animacion.stop()
-        self._animacion.setStartValue(self._abierto)
-        self._animacion.setEndValue(0.0 if plegado else 1.0)
-        self._animacion.setDuration(DESPLEGAR_MS)
-        self._animacion.start()
-        self.cambiado.emit()
-
-    def _desplegar_hasta(self, abierto: float) -> None:
-        self._abierto = abierto
-        self.update()
-
-    def _forma(self, abierto: float) -> QRectF:
-        """Lo que se ve, de 0 (solo la figura) a 1 (entero)."""
-        raise NotImplementedError
-
     # Ratón
 
-    def _en_la_figura(self, sitio: QPoint) -> bool:
-        """Desplegado, si pulsar ahí pliega. En el resto abre la ventana."""
+    def _forma(self) -> QRectF:
+        """Lo que ocupa a la vista. El resto de la ventana es transparente."""
         raise NotImplementedError
 
     def mousePressEvent(self, evento) -> None:
-        sitio = evento.position().toPoint()
-        if not self._forma(0.0 if self.plegado else 1.0).contains(sitio):
+        if not self._forma().contains(evento.position()):
             evento.ignore()
         elif evento.button() == Qt.MouseButton.LeftButton:
             self._agarre = evento.globalPosition().toPoint() - self.centro
@@ -195,7 +172,6 @@ class Mini(QWidget):
 
     def mouseMoveEvent(self, evento) -> None:
         if self._agarre is None:
-            self._mirar(evento.position().toPoint())
             return
         raton = evento.globalPosition().toPoint()
         destino = raton - self._agarre
@@ -207,21 +183,11 @@ class Mini(QWidget):
     def mouseReleaseEvent(self, evento) -> None:
         if evento.button() != Qt.MouseButton.LeftButton or self._agarre is None:
             return
-        agarre, self._agarre = self._agarre, None
+        self._agarre = None
         if self._arrastrando:
-            self.cambiado.emit()
-        elif self.plegado or self._en_la_figura(agarre + self.CENTRO):
-            self.plegar(not self.plegado)
+            self.movido.emit()
         else:
             self.abrir.emit()
-
-    def _mirar(self, sitio: QPoint) -> None:
-        if not self.plegado:
-            self.setToolTip("Minimizar" if self._en_la_figura(sitio) else "")
-
-    def enterEvent(self, evento) -> None:
-        # Si el ratón entra de golpe, Windows no manda además un movimiento.
-        self._mirar(evento.position().toPoint())
 
     def contextMenuEvent(self, evento) -> None:
         self._menu.popup(evento.globalPos())
@@ -232,72 +198,48 @@ class Mini(QWidget):
         fondo, tinta = (TINTA, AMARILLO) if self._negro else (AMARILLO, TINTA)
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
-        # Esto no se ve, pero Windows ya no deja pasar los clics a lo de debajo.
-        pintor.setPen(Qt.PenStyle.NoPen)
-        pintor.setBrush(QColor(0, 0, 0, 1))
-        self._pintar_agarre(pintor)
-        if self._abierto:
-            pintor.save()
-            self._pintar_fondo(pintor, fondo, tinta)
-            pintor.restore()
-            if not self.ZONA.contains(evento.rect()):
-                pintor.save()
-                pintor.setOpacity(self._abierto**2)
-                pintor.setPen(QColor(tinta))
-                pintor.setClipPath(self._contorno())
-                self._pintar_cifras(pintor)
-                pintor.restore()
+        if self.relleno:
+            # El borde separa el contador del fondo sea cual sea el programa de debajo.
+            pintor.setPen(QPen(QColor(tinta), 2))
+            pintor.setBrush(QColor(fondo))
+            marco = self._forma().adjusted(1, 1, -1, -1)
+            pintor.drawRoundedRect(marco, self.ESQUINA, self.ESQUINA)
+        else:
+            # Esto no se ve, pero Windows ya no deja pasar los clics a lo de debajo.
+            pintor.setPen(Qt.PenStyle.NoPen)
+            pintor.setBrush(QColor(0, 0, 0, 1))
+            self._pintar_sin_fondo(pintor, fondo, tinta)
+        if self.reloj and not self.ZONA.contains(evento.rect()):
+            self._pintar_cifras(pintor, fondo, tinta)
         self._pintar_figura(pintor, fondo, tinta)
 
-    def _pintar_agarre(self, pintor: QPainter) -> None:
+    def _pintar_sin_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
         """Por dónde se puede pulsar aunque no haya nada dibujado."""
         raise NotImplementedError
 
-    def _pintar_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
-        pintor.setOpacity(min(self._abierto * self.PRISA, 1))
-        # El borde separa el contador del fondo sea cual sea el programa de debajo.
-        pintor.setPen(QPen(QColor(tinta), 2))
-        pintor.setBrush(QColor(fondo))
-        pintor.drawPath(self._contorno())
-
-    def _contorno(self) -> QPainterPath:
-        marco = self._forma(self._abierto).adjusted(1, 1, -1, -1)
-        esquina = min(self.ESQUINA, marco.height() / 2)
-        contorno = QPainterPath()
-        contorno.addRoundedRect(marco, esquina, esquina)
-        return contorno
-
-    def _pintar_cifras(self, pintor: QPainter) -> None:
+    def _pintar_cifras(self, pintor: QPainter, fondo: str, tinta: str) -> None:
         raise NotImplementedError
 
     def _pintar_figura(self, pintor: QPainter, fondo: str, tinta: str) -> None:
         raise NotImplementedError
 
     @staticmethod
-    def _escribir(
-        pintor: QPainter, zona: QRect, letra: str, px: int, espaciado: int, centrada: bool = False
-    ) -> None:
-        """Encoge la letra si no cabe a lo ancho."""
+    def _letra(zona: QRect, letra: str, px: int, espaciado: int) -> QFont:
+        """Más pequeña si no cabe a lo ancho."""
         ancho = QFontMetricsF(titular(100, espaciado)).horizontalAdvance(letra)
-        pintor.setFont(titular(min(px, int(100 * (zona.width() - 2) / max(ancho, 1))), espaciado))
-        lado = Qt.AlignmentFlag.AlignHCenter if centrada else Qt.AlignmentFlag.AlignLeft
-        opciones = lado | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextDontClip
-        pintor.drawText(zona, opciones, letra)
+        return titular(min(px, int(100 * (zona.width() - 2) / max(ancho, 1))), espaciado)
 
 
 class MiniEspiral(Mini):
-    """La espiral y, a un lado, el rótulo y el tiempo."""
+    """La espiral, que se separa sola de lo de debajo. Con el tiempo a un lado lleva fondo."""
 
     CENTRO = CENTRO
-    VENTANA = QSize(2 * CENTRO.x(), 2 * CENTRO.y())
     ZONA = QRect(CENTRO.x() - 31, CENTRO.y() - 31, 62, 62)
-    ESQUINA = EXTREMO
-    PRISA = 8
+    ESQUINA = EXTREMO - 1
 
-    def __init__(self, menu: QMenu, plegado: bool = False) -> None:
-        super().__init__(menu, Espiral(), plegado)
-        self.a_la_izquierda = True  # hacia dónde se despliega
-        self._encima = False  # del botón de minimizar
+    def __init__(self, menu: QMenu, reloj: bool = False) -> None:
+        super().__init__(menu, Espiral(), QSize(2 * CENTRO.x(), 2 * CENTRO.y()), reloj, reloj)
+        self.a_la_izquierda = True  # dónde va el tiempo
 
     def _elegir_lado(self, centro: QPoint) -> None:
         """Cambia de lado solo si no cabe en el que estaba."""
@@ -311,118 +253,100 @@ class MiniEspiral(Mini):
 
     def _hueco(self) -> QMargins:
         hueco = QMargins(EXTREMO, EXTREMO, EXTREMO, EXTREMO)
-        if not self.plegado:
+        if self.reloj:
             largo = ANCHO - 2 * EXTREMO
             hueco += QMargins(largo, 0, 0, 0) if self.a_la_izquierda else QMargins(0, 0, largo, 0)
         return hueco
 
-    def _forma(self, abierto: float) -> QRectF:
-        cerca = PUNTO + (EXTREMO - PUNTO) * abierto
-        lejos = PUNTO + (CENTRO.x() - PUNTO) * abierto
-        izquierda = lejos if self.a_la_izquierda else cerca
-        return QRectF(CENTRO.x() - izquierda, CENTRO.y() - cerca, cerca + lejos, 2 * cerca)
+    def _forma(self) -> QRectF:
+        if not self.reloj:
+            return QRectF(CENTRO.x() - PUNTO, CENTRO.y() - PUNTO, 2 * PUNTO, 2 * PUNTO)
+        return QRectF(0 if self.a_la_izquierda else CENTRO.x() - EXTREMO, 0, ANCHO, 2 * EXTREMO)
 
-    def _en_la_figura(self, sitio: QPoint) -> bool:
-        """En todo el extremo, no solo sobre la espiral."""
-        return abs(sitio.x() - CENTRO.x()) <= EXTREMO
-
-    def _mirar(self, sitio: QPoint) -> None:
-        super()._mirar(sitio)
-        self._poner_encima(not self.plegado and self._en_la_figura(sitio))
-
-    def _poner_encima(self, encima: bool) -> None:
-        self._encima = encima
-        self.update()
-
-    def plegar(self, plegado: bool) -> None:
-        self._poner_encima(False)
-        super().plegar(plegado)
-
-    def leaveEvent(self, _evento) -> None:
-        self._poner_encima(False)
-
-    def hideEvent(self, evento) -> None:
-        super().hideEvent(evento)
-        self._poner_encima(False)
-
-    def _pintar_agarre(self, pintor: QPainter) -> None:
+    def _pintar_sin_fondo(self, pintor: QPainter, _fondo: str, _tinta: str) -> None:
         pintor.drawEllipse(CENTRO, AGARRE, AGARRE)
 
-    def _pintar_cifras(self, pintor: QPainter) -> None:
+    def _pintar_cifras(self, pintor: QPainter, _fondo: str, tinta: str) -> None:
         x = 20 if self.a_la_izquierda else CENTRO.x() + PUNTO + 6
         ancho = CENTRO.x() - PUNTO - 26
-        self._escribir(pintor, QRect(x, EXTREMO - 20, ancho, 12), self._rotulo, 9, 104)
-        self._escribir(pintor, QRect(x - 1, EXTREMO - 9, ancho + 2, 28), self._tiempo, 28, 100)
+        rotulo = QRect(x, EXTREMO - 20, ancho, 12), self._rotulo, 9, 104
+        tiempo = QRect(x - 1, EXTREMO - 9, ancho + 2, 28), self._tiempo, 28, 100
+        pintor.setPen(QColor(tinta))
+        for zona, letra, px, espaciado in (rotulo, tiempo):
+            pintor.setFont(self._letra(zona, letra, px, espaciado))
+            pintor.drawText(zona, Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextDontClip, letra)
 
     def _pintar_figura(self, pintor: QPainter, fondo: str, tinta: str) -> None:
-        if not self._encima:
-            self.figura.pintar(pintor, QPointF(CENTRO), fondo, tinta)
-            return
-        pintor.setPen(Qt.PenStyle.NoPen)
-        pintor.setBrush(QColor(tinta))
-        pintor.drawEllipse(CENTRO, PUNTO - 5, PUNTO - 5)
-        pintor.fillRect(QRectF(CENTRO.x() - 7, CENTRO.y() - 1.5, 14, 3), QColor(fondo))
+        self.figura.pintar(pintor, QPointF(CENTRO), fondo, tinta)
 
 
 LADO = 112  # de la hoja del dibujo
 AIRE = 14  # entre la hoja y el borde
-CIFRAS = 38  # lo que ocupa el tiempo debajo
-MARCO = LADO + 2 * AIRE  # lo que delimitan las cuatro esquinas
+MARCO = LADO + 2 * AIRE
+CIFRAS = 24  # lo que crece por debajo con el tiempo
 
 
 class MiniDibujo(Mini):
-    """Un dibujo que se va formando y, desplegado, un fondo con el tiempo debajo.
+    """Un dibujo que se va formando y, si se pide, el tiempo debajo.
 
     Sin el fondo, cuatro esquinas marcan desde el principio todo lo que va a ocupar.
     """
 
-    CENTRO = QPoint(AIRE + LADO // 2, AIRE + LADO // 2)
-    VENTANA = QSize(MARCO, LADO + AIRE + CIFRAS)
+    CENTRO = QPoint(MARCO // 2, MARCO // 2)
     ZONA = QRect(AIRE - 4, AIRE - 4, LADO + 8, LADO + 8)
     ESQUINA = 22
-    PRISA = 1.5
     desde_lo_hecho = True
 
-    def __init__(self, menu: QMenu, sacar: Callable[[], int], plegado: bool = False) -> None:
-        super().__init__(menu, Dibujo(sacar), plegado)
+    def __init__(
+        self,
+        menu: QMenu,
+        sacar: Callable[[], int],
+        relleno: bool = True,
+        reloj: bool = False,
+    ) -> None:
+        medida = QSize(MARCO, MARCO + CIFRAS * reloj)
+        super().__init__(menu, Dibujo(sacar), medida, relleno, reloj)
 
     def _hueco(self) -> QMargins:
-        """Siempre el del contador entero: al pie de la pantalla, el tiempo tiene que caber."""
-        centro, medida = self.CENTRO, self.VENTANA
-        derecha, abajo = medida.width() - centro.x(), medida.height() - centro.y()
-        return QMargins(centro.x(), centro.y(), derecha, abajo)
+        centro = self.CENTRO
+        return QMargins(
+            centro.x(), centro.y(), self.width() - centro.x(), self.height() - centro.y()
+        )
 
-    def _forma(self, abierto: float) -> QRectF:
-        return QRectF(0, 0, MARCO, MARCO + (self.height() - MARCO) * abierto)
+    def _forma(self) -> QRectF:
+        return QRectF(self.rect())
 
-    def _en_la_figura(self, sitio: QPoint) -> bool:
-        return sitio.y() < AIRE + LADO
-
-    def _pintar_agarre(self, pintor: QPainter) -> None:
-        pintor.drawRect(self._forma(0.0))
-
-    def _pintar_cifras(self, pintor: QPainter) -> None:
-        zona = QRect(AIRE, AIRE + LADO + 2, LADO, CIFRAS - 12)
-        self._escribir(pintor, zona, self._tiempo, 22, 100, centrada=True)
-
-    def _pintar_figura(self, pintor: QPainter, fondo: str, tinta: str) -> None:
-        if self._abierto < 1:
-            self._pintar_esquinas(pintor, fondo, tinta)
-        self.figura.pintar(pintor, QPointF(self.CENTRO), LADO / HOJA, fondo, tinta)
-
-    def _pintar_esquinas(self, pintor: QPainter, fondo: str, tinta: str) -> None:
-        pintor.save()
-        pintor.setOpacity(1 - self._abierto)
-        pintor.translate(self.CENTRO)
-        borde, curva, final = MARCO / 2 - 3.5, MARCO / 2 - 20, MARCO / 2 - 28
-        esquina = QPainterPath(QPointF(borde, final))
-        esquina.lineTo(borde, curva)
-        esquina.quadTo(borde, borde, curva, borde)
-        esquina.lineTo(final, borde)
-        for _ in range(4):
-            pintor.rotate(90)
+    def _pintar_sin_fondo(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+        pintor.drawRect(self._forma())
+        medio, alto = self.width() / 2, self.height() / 2
+        esquina = QPainterPath(QPointF(medio - 3.5, alto - 28))
+        esquina.lineTo(medio - 3.5, alto - 20)
+        esquina.quadTo(medio - 3.5, alto - 3.5, medio - 20, alto - 3.5)
+        esquina.lineTo(medio - 28, alto - 3.5)
+        for x, y in product((1, -1), repeat=2):
+            pintor.save()
+            pintor.translate(medio, alto)
+            pintor.scale(x, y)
             for color, ancho in ((fondo, 7), (tinta, 3)):
                 redondo = (Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
                 lapiz = QPen(QColor(color), ancho, Qt.PenStyle.SolidLine, *redondo)
                 pintor.strokePath(esquina, lapiz)
-        pintor.restore()
+            pintor.restore()
+
+    def _pintar_cifras(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+        zona = QRect(AIRE, AIRE + LADO + 2, LADO, 26)
+        if not self.relleno:
+            zona.adjust(6, 0, -6, 0)
+        fuente = self._letra(zona, self._tiempo, 22, 100)
+        if not self.relleno:
+            # Sobre el texto de otro programa las cifras no se leerían.
+            sobra = zona.width() - QFontMetricsF(fuente).horizontalAdvance(self._tiempo) - 14
+            pintor.setPen(Qt.PenStyle.NoPen)
+            pintor.setBrush(QColor(fondo))
+            pintor.drawRoundedRect(QRectF(zona).adjusted(sobra / 2, 1, -sobra / 2, -1), 9, 9)
+        pintor.setPen(QColor(tinta))
+        pintor.setFont(fuente)
+        pintor.drawText(zona, Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextDontClip, self._tiempo)
+
+    def _pintar_figura(self, pintor: QPainter, fondo: str, tinta: str) -> None:
+        self.figura.pintar(pintor, QPointF(self.CENTRO), LADO / HOJA, fondo, tinta)

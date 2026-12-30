@@ -18,6 +18,8 @@ from .dominio.tramos import Tramo, descartar, descartar_final, estudio_entre, to
 
 GUARDAR_CADA = timedelta(seconds=15)
 MIRAR_CADA = timedelta(seconds=1)
+# Cómo viene el mini contador: un dibujo aleatorio, no la espiral, con fondo y sin el tiempo.
+MINI = {"mini_dibujo": True, "mini_relleno": True, "mini_reloj": False}
 
 
 def _legible(tipo: str, destino: str) -> str:
@@ -94,14 +96,11 @@ class Control:
         self._almacen.quitar_perfil(self._perfil)
         self.elegir_perfil()
 
-    @property
-    def mini_dibujo(self) -> bool:
-        """Si el mini contador es un dibujo aleatorio, como viene de fábrica, o la espiral."""
-        return self.preferencia("mini_dibujo", "1") == "1"
+    def del_mini(self, clave: str) -> bool:
+        return self.preferencia(clave, "1" if MINI[clave] else "0") == "1"
 
-    @mini_dibujo.setter
-    def mini_dibujo(self, valor: bool) -> None:
-        self.guardar_preferencia("mini_dibujo", "1" if valor else "0")
+    def alternar_del_mini(self, clave: str) -> None:
+        self.guardar_preferencia(clave, "0" if self.del_mini(clave) else "1")
 
     # Modo estricto y objetivo de la semana
 

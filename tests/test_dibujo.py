@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QPoint, QPointF, QSize, Qt
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication, QLabel
 
@@ -12,7 +12,8 @@ from banco import SistemaFalso
 from concentracion.dominio.motor import Estado
 from concentracion.ui.dibujo import CONTORNO, HOJA, LAPIZ, Dibujo
 from concentracion.ui.dibujos import DIBUJOS, sacar, trazar
-from concentracion.ui.mini import AIRE, LADO, MARCO, MiniDibujo, MiniEspiral
+from concentracion.ui.estilo import AMARILLO, cargar_fuentes
+from concentracion.ui.mini import AIRE, CIFRAS, LADO, MARCO, MiniDibujo, MiniEspiral
 from concentracion.ui.ventana import Ventana
 
 FONDO, TINTA = "#000000", "#ffffff"
@@ -111,31 +112,59 @@ def con_dibujo(banco):
     return banco
 
 
-def figura(mini):
-    """Un punto de la hoja del dibujo."""
-    return mini.CENTRO
-
-
-def tiempo(mini):
-    return QPoint(mini.CENTRO.x(), AIRE + LADO + 14)
-
-
-def test_en_ajustes_solo_se_elige_entre_espiral_y_dibujo(banco, qtbot):
-    v = banco.ventana
+def test_como_es_solo_se_elige_en_los_ajustes(banco, qtbot):
+    v, ajustes = banco.ventana, banco.ventana.ajustes
     v.abrir_ajustes()
-    v.ajustes.mas.click()
-    dichos = []
-    for clase in (MiniDibujo, MiniEspiral, MiniDibujo, MiniEspiral):  # de fábrica, el dibujo
-        assert isinstance(v.mini, clase)
-        dichos.append(v.ajustes.valores["mini"].text())
-        assert v.ajustes.otra_figura.isVisible() and v.ajustes.otra_figura.text() == "Cambiar"
-        v.ajustes.otra_figura.click()
-    assert dichos == ["Dibujo aleatorio", "Espiral"] * 2
-    v.ajustes.otra_figura.click()
+    ajustes.mas.click()
+
+    def se_ofrece():
+        return {
+            clave: (ajustes.valores[clave].text(), pieza.text())
+            for clave, pieza in ajustes.del_mini.items()
+            if pieza.isVisible()
+        }
+
+    dibujo, fondo, reloj = ajustes.del_mini.values()
+    de_fabrica = {
+        "mini_dibujo": ("Dibujo aleatorio", "Cambiar"),
+        "mini_relleno": ("Relleno", "Cambiar"),
+        "mini_reloj": ("No", "Mostrar"),
+    }
+    assert se_ofrece() == de_fabrica
+    assert isinstance(v.mini, MiniDibujo) and v.mini.relleno and not v.mini.reloj
+    reloj.click()
+    assert se_ofrece() == de_fabrica | {"mini_reloj": ("Sí", "Ocultar")}
+    assert v.mini.relleno and v.mini.reloj
+    fondo.click()
+    assert se_ofrece()["mini_relleno"] == ("Cuatro esquinas", "Cambiar")
+    assert not v.mini.relleno and v.mini.reloj
+    # La espiral no lleva esquinas: solo se elige si va con el tiempo.
+    dibujo.click()
+    assert se_ofrece() == {
+        "mini_dibujo": ("Espiral", "Cambiar"),
+        "mini_reloj": ("Sí", "Ocultar"),
+    }
+    assert isinstance(v.mini, MiniEspiral) and v.mini.reloj
+    # Lo elegido se conserva, también lo que no se ve con la espiral.
+    dibujo.click()
     banco.soltar()
     otra = Ventana(banco.control, sistema=SistemaFalso())
     qtbot.addWidget(otra)
-    assert isinstance(otra.mini, MiniEspiral)  # lo elegido se conserva
+    assert isinstance(otra.mini, MiniDibujo) and not otra.mini.relleno and otra.mini.reloj
+
+
+def poner(v, relleno, reloj):
+    if v.mini.relleno != relleno:
+        v.ajustes.del_mini["mini_relleno"].click()
+    if v.mini.reloj != reloj:
+        v.ajustes.del_mini["mini_reloj"].click()
+
+
+def arrastrar(qtbot, mini, hasta, desde):
+    """Lleva hasta ahí el centro del dibujo, cogiéndolo por `desde`."""
+    qtbot.mousePress(mini, IZQUIERDO, pos=desde)
+    qtbot.mouseMove(mini, desde + hasta - mini.centro)
+    qtbot.mouseRelease(mini, IZQUIERDO, pos=desde)
 
 
 def test_se_forma_con_el_bloque_y_en_el_siguiente_sale_otro(con_dibujo):
@@ -181,65 +210,84 @@ def test_descansar_a_mitad_de_bloque_no_destapa_el_dibujo(con_dibujo):
     assert dibujo.parte == pytest.approx(0.4) and dibujo._lineas is a_medias
 
 
-@pytest.mark.parametrize("sitio", [(0, 0), (800, 0), (400, 400), (0, 800), (800, 800)])
-def test_al_pulsarlo_cambia_entre_solo_el_dibujo_y_con_tiempo(con_dibujo, qtbot, sitio):
+@pytest.mark.parametrize("reloj", [False, True])
+@pytest.mark.parametrize("relleno", [True, False])
+def test_se_mueve_y_se_abre_desde_cualquier_parte(con_dibujo, qtbot, relleno, reloj):
     banco, v = con_dibujo, con_dibujo.ventana
     pantalla = QApplication.primaryScreen().geometry()
+    poner(v, relleno, reloj)
     banco.empezar()
     v.close()
-    qtbot.mousePress(v.mini, IZQUIERDO, pos=figura(v.mini))
-    qtbot.mouseMove(v.mini, figura(v.mini) + QPoint(*sitio) - v.mini.centro)
-    qtbot.mouseRelease(v.mini, IZQUIERDO, pos=figura(v.mini))
-    banco.pasar(m(20))
-    centro = v.mini.centro
-    solos = []
-    for plegado in (True, False, True, False):
-        punto = v.mini.figura._hecho()[2] if v.mini.plegado else QPointF()
-        dentro = v.mini.CENTRO + (punto * (LADO / HOJA)).toPoint()
-        qtbot.mouseClick(v.mini, IZQUIERDO, pos=dentro)
-        assert v.mini.plegado is plegado and not v.isVisible()
-        qtbot.waitUntil(lambda a=float(not plegado): v.mini._abierto == a)
-        assert v.mini.centro == centro
-        assert pantalla.contains(v.mini.geometry())
-        solos.append(v.mini.grab().toImage().pixelColor(3, v.mini.height() // 2).alpha() < 5)
-    assert solos == [True, False, True, False]
-    qtbot.mouseClick(v.mini, IZQUIERDO, pos=tiempo(v.mini))
-    assert v.isVisible() and not v.mini.isVisible()
+    mini = v.mini
+    assert mini.size() == QSize(MARCO, MARCO + CIFRAS * reloj)
+    alto = mini.height()
+    for sitio in ((0, 0), (800, 0), (800, 800), (0, 800), (400, 400)):
+        arrastrar(qtbot, mini, QPoint(*sitio), desde=QPoint(8, alto - 30))
+        assert pantalla.contains(mini.geometry()) and not v.isVisible()
+    assert mini.centro == QPoint(400, 400)
+    for x, y in ((MARCO // 2, MARCO // 2), (8, 30), (MARCO - 8, alto - 30), (MARCO // 2, alto - 5)):
+        qtbot.mouseClick(mini, IZQUIERDO, pos=QPoint(x, y))
+        assert v.isVisible() and not mini.isVisible()
+        v.close()
+        assert mini.isVisible() and mini.centro == QPoint(400, 400)
+    assert (mini.relleno, mini.reloj) == (relleno, reloj)  # pulsarlo no lo cambia
 
 
-def test_sin_fondo_se_ve_desde_el_principio_lo_que_va_a_ocupar(con_dibujo, qtbot):
+@pytest.mark.parametrize("reloj", [False, True])
+def test_se_ve_desde_el_principio_lo_que_va_a_ocupar(con_dibujo, reloj):
     banco, v = con_dibujo, con_dibujo.ventana
+    poner(v, True, reloj)
     banco.empezar()
     v.close()
-    v.mini.plegar(True)
-    qtbot.waitUntil(lambda: v.mini._abierto == 0)
-    marcos = []
-    for _ in range(3):
-        imagen = v.mini.grab().toImage()
-        ancho, alto = range(imagen.width()), range(imagen.height())
-        claros = [(x, y) for x in ancho for y in alto if imagen.pixelColor(x, y).alpha() > 60]
-        xs, ys = zip(*claros, strict=True)
-        marcos.append((min(xs), min(ys), max(xs), max(ys)))
-        assert imagen.pixelColor(3, MARCO // 2).alpha() < 5  # solo las esquinas, no una línea
-        banco.pasar(m(12))
-    assert marcos == [(0, 0, MARCO - 1, MARCO - 1)] * 3
-    # Dentro del marco se puede coger por cualquier sitio, aunque no haya nada dibujado.
-    centro = v.mini.centro
-    qtbot.mousePress(v.mini, IZQUIERDO, pos=QPoint(8, MARCO - 8))
-    qtbot.mouseMove(v.mini, QPoint(8 - 100, MARCO - 8 - 90))
-    qtbot.mouseRelease(v.mini, IZQUIERDO, pos=QPoint(8, MARCO - 8))
-    assert v.mini.centro == centro - QPoint(100, 90) and v.mini.plegado
+    medida = (MARCO, MARCO + CIFRAS * reloj)
+    for relleno in (True, False):
+        poner(v, relleno, reloj)
+        for _ in range(2):
+            banco.pasar(m(3))
+            imagen = v.mini.grab().toImage()
+            ancho, alto = range(imagen.width()), range(imagen.height())
+            claros = [(x, y) for x in ancho for y in alto if imagen.pixelColor(x, y).alpha() > 60]
+            xs, ys = zip(*claros, strict=True)
+            assert (min(xs), min(ys)) == (0, 0)
+            assert (max(xs) + 1, max(ys) + 1) == medida
+            # Sin fondo, solo las esquinas: no una línea entera.
+            borde = imagen.pixelColor(3, medida[1] // 2).alpha()
+            assert borde == 255 if relleno else borde < 5
+
+
+@pytest.mark.parametrize("relleno", [True, False])
+@pytest.mark.parametrize("tiempo", ["18:20", "1:04:30"])
+def test_el_tiempo_cabe_y_no_toca_el_dibujo(qtbot, tiempo, relleno):
+    cargar_fuentes()
+    imagenes = []
+    for texto in (tiempo, ""):
+        mini = MiniDibujo(None, lambda: 0, relleno, reloj=True)
+        qtbot.addWidget(mini)
+        mini.poner("Bloque 1", texto, negro=True, parte=0.0, bloque=1)
+        imagenes.append(mini.grab().toImage())
+    con, sin = imagenes
+    # Lo que ponen las cifras, sin la pastilla que llevan debajo si no hay fondo.
+    cambia = [
+        (x, y)
+        for x in range(con.width())
+        for y in range(con.height())
+        if con.pixelColor(x, y) != sin.pixelColor(x, y)
+        and con.pixelColor(x, y).name().upper() == AMARILLO
+    ]
+    xs, ys = zip(*cambia, strict=True)
+    assert min(xs) >= AIRE - 1 and max(xs) <= MARCO - AIRE
+    assert min(ys) >= AIRE + LADO + 2 and max(ys) <= con.height() - 8
 
 
 def test_cada_figura_recuerda_su_sitio(con_dibujo):
     v = con_dibujo.ventana
     v.mini.colocar(QPoint(300, 200))
-    v.mini.cambiado.emit()
-    v.ajustes.otra_figura.click()
+    v.mini.movido.emit()
+    v.ajustes.del_mini["mini_dibujo"].click()
     v.mini.colocar(QPoint(500, 600))
-    v.mini.cambiado.emit()
+    v.mini.movido.emit()
     for centro in (QPoint(300, 200), QPoint(500, 600)):
-        v.ajustes.otra_figura.click()
+        v.ajustes.del_mini["mini_dibujo"].click()
         assert v.mini.centro == centro
 
 
@@ -248,7 +296,6 @@ def test_no_se_dice_en_ningun_sitio_que_dibujo_es(con_dibujo):
     banco.empezar()
     v.close()
     banco.pasar(m(25))
-    v.mini.plegar(True)
     assert v.mini.toolTip() == v.mini.accessibleName() == "Tiempo extra, 00:00"
     textos = {e.text() for e in v.ajustes.findChildren(QLabel)}
     assert "Dibujo aleatorio" in textos

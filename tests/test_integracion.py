@@ -3,8 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt
-from PySide6.QtGui import QEnterEvent
+from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtWidgets import QApplication, QWidget
 
 from ayudas import m
@@ -17,9 +16,10 @@ from concentracion.ui.ventana import Ventana
 
 @pytest.fixture
 def con_bandeja(banco):
-    """Con la espiral. El dibujo, que es como viene, tiene sus pruebas en test_dibujo.py."""
+    """Con la espiral y el tiempo. Como viene de fábrica, en test_dibujo.py."""
     banco.ventana.hay_bandeja = True
-    banco.ventana.ajustes.otra_figura.click()
+    for clave in ("mini_dibujo", "mini_reloj"):
+        banco.ventana.ajustes.del_mini[clave].click()
     return banco
 
 
@@ -118,7 +118,7 @@ def arrastrar(qtbot, mini, hasta, desde=CENTRO):
 
 def a_la_vista(mini):
     """Lo que se ve, en coordenadas de la pantalla."""
-    return mini._forma(0.0 if mini.plegado else 1.0).toRect().translated(mini.pos())
+    return mini._forma().toRect().translated(mini.pos())
 
 
 def test_arrastrar_el_mini_recuerda_el_sitio_y_no_abre(con_bandeja, qtbot):
@@ -126,7 +126,7 @@ def test_arrastrar_el_mini_recuerda_el_sitio_y_no_abre(con_bandeja, qtbot):
     banco.empezar()
     v.close()
     arrastrar(qtbot, v.mini, QPoint(300, 130), desde=en_las_cifras(v.mini))
-    assert not v.isVisible() and not v.mini.plegado
+    assert not v.isVisible()
     assert v.mini.centro == QPoint(300, 130)
     banco.soltar()
     otra = Ventana(banco.control, sistema=SistemaFalso())
@@ -139,39 +139,37 @@ def test_arrastrar_el_mini_recuerda_el_sitio_y_no_abre(con_bandeja, qtbot):
 
 @pytest.mark.parametrize("y", [0, 400, 800])
 @pytest.mark.parametrize("x", [0, 100, 400, 700, 800])
-def test_el_punto_no_se_mueve_al_desplegar_ni_al_plegar(con_bandeja, qtbot, x, y):
+def test_la_espiral_no_se_mueve_al_quitar_o_poner_el_tiempo(con_bandeja, qtbot, x, y):
     banco, v = con_bandeja, con_bandeja.ventana
     pantalla = QApplication.primaryScreen().geometry()
     assert pantalla.size() == QSize(800, 800)
+    reloj = v.ajustes.del_mini["mini_reloj"]
+    reloj.click()
     banco.empezar()
     v.close()
-    qtbot.mouseClick(v.mini, IZQUIERDO, pos=CENTRO)
-    assert v.mini.plegado
     arrastrar(qtbot, v.mini, QPoint(x, y))
     punto = v.mini.centro
     assert (punto - QPoint(x, y)).manhattanLength() <= 2 * EXTREMO + 2  # solo si iba al borde
-    for plegado in (False, True, False, True):
-        qtbot.mouseClick(v.mini, IZQUIERDO, pos=CENTRO)
-        assert v.mini.plegado is plegado
-        assert v.mini.centro == punto
+    for con_reloj in (True, False, True, False):
+        reloj.click()
+        assert v.mini.reloj is con_reloj and v.mini.centro == punto
         assert pantalla.contains(a_la_vista(v.mini))
-    assert not v.isVisible()
 
 
-def test_se_despliega_hacia_donde_cabe_y_no_cambia_de_lado_sin_motivo(con_bandeja, qtbot):
+def test_el_tiempo_va_donde_cabe_y_no_cambia_de_lado_sin_motivo(con_bandeja, qtbot):
     banco, v = con_bandeja, con_bandeja.ventana
+    reloj = v.ajustes.del_mini["mini_reloj"]
     banco.empezar()
-    v.close()
     lados = []
     for x in (400, 60, 400, 760, 400):
-        qtbot.mouseClick(v.mini, IZQUIERDO, pos=CENTRO)
+        reloj.click()
         arrastrar(qtbot, v.mini, QPoint(x, 300))
-        qtbot.mouseClick(v.mini, IZQUIERDO, pos=CENTRO)
+        reloj.click()
         lados.append(v.mini.a_la_izquierda)
     assert lados == [True, False, False, True, True]
 
 
-def test_desplegado_no_se_sale_al_arrastrarlo(con_bandeja, qtbot):
+def test_con_el_tiempo_no_se_sale_al_arrastrarlo(con_bandeja, qtbot):
     banco, v = con_bandeja, con_bandeja.ventana
     pantalla = QApplication.primaryScreen().geometry()
     banco.empezar()
@@ -184,10 +182,8 @@ def test_desplegado_no_se_sale_al_arrastrarlo(con_bandeja, qtbot):
 def test_el_sitio_guardado_con_la_version_anterior_se_conserva(con_bandeja, qtbot):
     control = con_bandeja.control
     control.guardar_preferencia("mini_sitio", "400,300")  # la esquina del contador de antes
-    control.guardar_preferencia("mini_punto", "1")
     otra = Ventana(control, sistema=SistemaFalso())
     qtbot.addWidget(otra)
-    assert otra.mini.plegado
     assert otra.mini.centro == QPoint(533, 315)  # donde estaba el punto
 
 
@@ -230,29 +226,19 @@ def test_el_mini_sale_al_quedar_la_ventana_detras_de_otra(con_bandeja, qtbot):
     assert not v.mini.isVisible()  # en el acto, sin esperar al siguiente segundo
 
 
-def test_el_mini_se_pliega_en_un_punto_y_vuelve(con_bandeja, qtbot):
+def test_sin_el_tiempo_queda_solo_la_espiral(con_bandeja, qtbot):
     banco, v = con_bandeja, con_bandeja.ventana
     banco.empezar("Física")
     v.close()
-    qtbot.mouseMove(v.mini, CENTRO)
-    assert v.mini.toolTip() == "Minimizar"
-    qtbot.mouseClick(v.mini, IZQUIERDO, pos=CENTRO)
-    assert v.mini.plegado and v.mini.isVisible() and not v.isVisible()
-    qtbot.waitUntil(lambda: v.mini._abierto == 0)
-    # Donde estaban las cifras ya no hay nada que pulsar.
-    qtbot.mouseClick(v.mini, IZQUIERDO, pos=en_las_cifras(v.mini))
-    assert v.mini.plegado and not v.isVisible()
+    assert v.mini.toolTip() == ""  # ya se lee en el propio contador
+    v.ajustes.del_mini["mini_reloj"].click()
     banco.pasar(m(5))
     assert v.mini.isVisible() and v.mini.toolTip() == "Bloque 1, 20:00"
-    banco.soltar()
-    otra = Ventana(banco.control, sistema=SistemaFalso())
-    qtbot.addWidget(otra)
-    assert otra.mini.plegado
+    # Donde estaban las cifras ya no hay nada que pulsar.
+    qtbot.mouseClick(v.mini, IZQUIERDO, pos=en_las_cifras(v.mini))
+    assert not v.isVisible()
     qtbot.mouseClick(v.mini, IZQUIERDO, pos=CENTRO)
-    assert not v.mini.plegado and not v.isVisible()
-    qtbot.waitUntil(lambda: v.mini._abierto == 1)
-    assert v.mini.toolTip() == ""
-    assert banco.control.preferencia("mini_punto") == "0"
+    assert v.isVisible() and not v.mini.isVisible()
 
 
 def test_la_espiral_crece_con_el_bloque_y_se_deshace_en_el_descanso(con_bandeja):
@@ -295,24 +281,6 @@ def test_la_espiral_solo_se_mueve_a_la_vista(con_bandeja, qtbot):
     qtbot.waitUntil(lambda: v.mini._pulso.interval() == DEPRISA_MS)
     v.abrir()
     assert not v.mini._pulso.isActive()
-
-
-def test_el_menos_sale_al_pasar_por_encima(con_bandeja, qtbot):
-    banco, v = con_bandeja, con_bandeja.ventana
-    banco.empezar()
-    v.close()
-    v.mini._animacion.stop()
-    sin_raton = v.mini.grab().toImage()
-    qtbot.mouseMove(v.mini, en_las_cifras(v.mini))
-    assert v.mini.grab().toImage() == sin_raton
-    qtbot.mouseMove(v.mini, CENTRO)
-    assert v.mini.grab().toImage() != sin_raton
-    QApplication.sendEvent(v.mini, QEvent(QEvent.Type.Leave))
-    assert v.mini.grab().toImage() == sin_raton
-    # Al entrar de golpe, sin ningún movimiento después.
-    sitio = QPointF(CENTRO)
-    QApplication.sendEvent(v.mini, QEnterEvent(sitio, sitio, sitio))
-    assert v.mini.grab().toImage() != sin_raton
 
 
 def test_el_mini_se_puede_quitar(con_bandeja):
