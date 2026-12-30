@@ -94,6 +94,15 @@ class Control:
         self._almacen.quitar_perfil(self._perfil)
         self.elegir_perfil()
 
+    @property
+    def mini_dibujo(self) -> bool:
+        """Si el mini contador es un dibujo aleatorio, como viene de fábrica, o la espiral."""
+        return self.preferencia("mini_dibujo", "1") == "1"
+
+    @mini_dibujo.setter
+    def mini_dibujo(self, valor: bool) -> None:
+        self.guardar_preferencia("mini_dibujo", "1" if valor else "0")
+
     # Modo estricto y objetivo de la semana
 
     @property

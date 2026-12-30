@@ -104,7 +104,9 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 - **Tiempo extra.** El dibujo ya está completo y el lápiz lo repasa sin parar, una vez cada 14 segundos.
 - **Descanso.** Se borra a la vez que pasa. Si interrumpe un bloque, se borra desde donde iba, no desde el dibujo entero, para no destaparlo; al volver, sigue.
 - **Azar.** Sale uno distinto en cada bloque y ninguno se repite hasta que han salido todos. Los que faltan se recuerdan al cerrar la aplicación.
-- **Tamaño.** 140 × 164 píxeles con el fondo. Plegado, solo tapa el recuadro de lo ya dibujado. Cada figura recuerda su propio sitio.
+- **Tamaño.** 140 × 164 píxeles con el fondo. Cada figura recuerda su propio sitio.
+
+**Esquinas y dibujo por defecto (0.10.1).** Sin el fondo, al empezar solo se veía un punto y no había forma de saber cuánto iba a ocupar el dibujo. Ahora cuatro esquinas marcan siempre su sitio, 140 × 140 píxeles, y dentro se puede coger por cualquier parte. A cambio, ahí los clics ya no llegan al programa de debajo. No es un contorno entero porque la línea pasaría por encima del texto. De fábrica viene el dibujo, también para quien actualice sin haber elegido figura; quien haya elegido conserva la suya.
 
 ## 7. Qué queda
 

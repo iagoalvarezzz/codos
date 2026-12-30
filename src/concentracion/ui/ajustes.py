@@ -124,8 +124,7 @@ class Ajustes(QWidget):
         estricto = control.estricto
         self.valores["estricto"].setText("Sí" if estricto else "No")
         self.estricto.setText("Quitar" if estricto else "Activar")
-        dibujo = control.preferencia("mini_dibujo") == "1"
-        self.valores["mini"].setText("Dibujo aleatorio" if dibujo else "Espiral")
+        self.valores["mini"].setText("Dibujo aleatorio" if control.mini_dibujo else "Espiral")
         self._pintar_arranque()
         self._pintar_perfiles()
         self._mostrar_lineas()
@@ -247,8 +246,7 @@ class Ajustes(QWidget):
         self._pintar()
 
     def _alternar_figura(self) -> None:
-        dibujo = self._control.preferencia("mini_dibujo") == "1"
-        self._control.guardar_preferencia("mini_dibujo", "0" if dibujo else "1")
+        self._control.mini_dibujo = not self._control.mini_dibujo
         self.mini.emit()
         self._pintar()
 

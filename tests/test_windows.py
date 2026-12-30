@@ -25,7 +25,7 @@ from PySide6.QtWidgets import QWidget
 from concentracion.sistema import avisar_a_la_abierta, windows
 from concentracion.sistema.windows import SistemaWindows, kernel32, user32
 from concentracion.ui.dibujo import HOJA
-from concentracion.ui.mini import AIRE, LADO
+from concentracion.ui.mini import AIRE, LADO, MARCO
 from concentracion.ui.ventana import Ventana
 
 TECLA_ARRIBA = 0x0002
@@ -132,6 +132,7 @@ def ventana_de(titulo):
 
 
 def test_el_mini_sale_detras_de_otro_programa(banco, sistema, qtbot, otro_programa):
+    banco.control.mini_dibujo = False
     v = Ventana(banco.control, sistema=sistema, edge=banco.edge)
     qtbot.addWidget(v, before_close_func=lambda _: banco.soltar())
     banco.ventana.hide()
@@ -196,6 +197,7 @@ def es_de(ventana, x, y):
 
 
 def test_el_punto_se_queda_quieto_con_el_raton_de_verdad(banco, sistema, qtbot, otro_programa):
+    banco.control.mini_dibujo = False
     v = Ventana(banco.control, sistema=sistema, edge=banco.edge)
     qtbot.addWidget(v, before_close_func=lambda _: banco.soltar())
     banco.ventana.hide()
@@ -244,7 +246,6 @@ def test_el_punto_se_queda_quieto_con_el_raton_de_verdad(banco, sistema, qtbot, 
 
 
 def test_el_dibujo_se_pulsa_con_el_raton_de_verdad(banco, sistema, qtbot, otro_programa):
-    banco.control.guardar_preferencia("mini_dibujo", "1")
     v = Ventana(banco.control, sistema=sistema, edge=banco.edge)
     qtbot.addWidget(v, before_close_func=lambda _: banco.soltar())
     banco.ventana.hide()
@@ -264,15 +265,16 @@ def test_el_dibujo_se_pulsa_con_el_raton_de_verdad(banco, sistema, qtbot, otro_p
     lapiz = mini.CENTRO + (mini.figura._hecho()[2] * (LADO / HOJA)).toPoint()
     izquierda, arriba = sitio = esquina()
     x, y = izquierda + lapiz.x(), arriba + lapiz.y()
-    borde = izquierda + 5, arriba + mini.height() // 2
+    pie = izquierda + mini.CENTRO.x(), arriba + mini.height() - 8
     qtbot.waitUntil(lambda: es_de(mini, x, y))
     for plegado in (True, False, True, False):
         clic(qtbot, x, y)
         qtbot.waitUntil(lambda a=float(not plegado): mini._abierto == a)
         qtbot.wait(50)
         assert mini.plegado is plegado and esquina() == sitio
-        assert es_de(mini, x, y) and es_de(mini, x + 12, y)
-        assert es_de(mini, *borde) is not plegado  # plegado, es del programa de debajo
+        # Dentro del marco se puede coger por cualquier sitio.
+        assert es_de(mini, x, y) and es_de(mini, izquierda + 8, arriba + MARCO // 2)
+        assert es_de(mini, *pie) is not plegado  # plegado, es del programa de debajo
     assert not v.isVisible()
     clic(qtbot, izquierda + mini.CENTRO.x(), arriba + AIRE + LADO + 14)  # en el tiempo
     qtbot.waitUntil(lambda: v.isVisible() and not mini.isVisible())
