@@ -28,6 +28,9 @@ class Espiral:
         self.sin_fin = False
         self._giro = self._velocidad = self._hondo = self._reloj = 0.0
 
+    def poner(self, parte: float, sin_fin: bool, _bloque: int) -> None:
+        self.parte, self.sin_fin = parte, sin_fin
+
     @property
     def en_marcha(self) -> bool:
         """Si se mueve lo bastante como para pintarla más a menudo."""

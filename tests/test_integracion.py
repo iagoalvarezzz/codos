@@ -255,7 +255,7 @@ def test_el_mini_se_pliega_en_un_punto_y_vuelve(con_bandeja, qtbot):
 
 def test_la_espiral_crece_con_el_bloque_y_se_deshace_en_el_descanso(con_bandeja):
     banco, v = con_bandeja, con_bandeja.ventana
-    espiral = v.mini.espiral
+    espiral = v.mini.figura
     banco.empezar()
     v.close()
     assert espiral.parte == 0 and not espiral.sin_fin

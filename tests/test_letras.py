@@ -5,7 +5,7 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QFont, QFontMetricsF, QPainterPath
 
 from concentracion.ui.estilo import AMARILLO, cargar_fuentes, hoja, texto, titular
-from concentracion.ui.mini import CENTRO, PUNTO, Mini
+from concentracion.ui.mini import CENTRO, PUNTO, MiniEspiral
 from concentracion.ui.piezas import Cifra, CifraEscrita
 
 TIEMPOS = ("Libre", "5 min", "47 min", "3 h", "4 h", "4 h 47 min", "00:38", "59:59", "1:04:00")
@@ -60,7 +60,7 @@ def test_las_cifras_grandes_salen_enteras(qtbot, clase, maximo, contenido):
 @pytest.mark.parametrize("tiempo", ["18:20", "1:04:30"])
 @pytest.mark.parametrize("rotulo", ["Siguiente bloque", "Tiempo extra", "Bloque 12"])
 def test_el_texto_del_mini_no_toca_el_punto_ni_se_sale(qtbot, rotulo, tiempo, a_la_izquierda):
-    mini = Mini(None)
+    mini = MiniEspiral(None)
     qtbot.addWidget(mini)
     mini.poner(rotulo, tiempo, negro=True, parte=1.0)
     mini.a_la_izquierda = a_la_izquierda

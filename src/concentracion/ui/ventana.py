@@ -25,10 +25,11 @@ from .ajustes import Ajustes
 from .aviso import AvisoCierre
 from .cierre import Cierre
 from .diario import Diario
+from .dibujos import sacar
 from .estilo import RECURSOS, hoja
 from .inicio import Inicio
 from .marcha import Marcha
-from .mini import Mini
+from .mini import MARGEN, MiniDibujo, MiniEspiral
 from .notas import NotaRapida
 from .programas import Programas
 from .salida import SalidaEstricta
@@ -100,6 +101,7 @@ class Ventana(QMainWindow):
         self.ajustes.webs.connect(self.abrir_webs)
         self.webs.volver.connect(self.abrir_ajustes)
         self.ajustes.programas.connect(self.abrir_programas)
+        self.ajustes.mini.connect(self._cambiar_mini)
         self.programas.volver.connect(self.abrir_ajustes)
         self.edge.intento.connect(self.control.registrar_intento)
         self.edge.cambiado.connect(self._edge_cambia)
@@ -228,23 +230,52 @@ class Ventana(QMainWindow):
         self.menu.addAction("Salir", self._pedir_salir)
 
     def _crear_mini(self) -> None:
-        self.mini = Mini(self.menu, self.control.preferencia("mini_punto") == "1")
-        if lugar := self.control.preferencia("mini_lugar"):
-            x, y, a_la_izquierda = map(int, lugar.split(","))
-            self.mini.colocar(QPoint(x, y), bool(a_la_izquierda))
-        elif sitio := self.control.preferencia("mini_sitio"):
-            # Hasta la 0.9.1 se guardaba la esquina del contador, y el punto iba a su derecha.
-            x, y = map(int, sitio.split(","))
-            self.mini.colocar(QPoint(x + 133, y + 15))
+        """El que se haya elegido en los ajustes, en su último sitio."""
+        preferencia = self.control.preferencia
+        plegado = preferencia("mini_punto") == "1"
+        lugar = preferencia("mini_lugar")
+        if preferencia("mini_dibujo") == "1":
+            self.mini = MiniDibujo(self.menu, self._sacar_dibujo, plegado)
+            if propio := preferencia("mini_lugar_dibujo"):
+                self.mini.colocar(QPoint(*map(int, propio.split(","))))
+            elif lugar:
+                # La primera vez, donde estaba la espiral, sin quedar pegado al borde.
+                self.mini.colocar(QPoint(*map(int, lugar.split(",")[:2])), MARGEN)
+            else:
+                self.mini.colocar(None)
         else:
-            self.mini.colocar(None)
+            self.mini = MiniEspiral(self.menu, plegado)
+            if lugar:
+                x, y, a_la_izquierda = map(int, lugar.split(","))
+                self.mini.a_la_izquierda = bool(a_la_izquierda)
+                self.mini.colocar(QPoint(x, y))
+            elif sitio := preferencia("mini_sitio"):
+                # Hasta la 0.9.1 se guardaba la esquina del contador, y el punto iba a su derecha.
+                x, y = map(int, sitio.split(","))
+                self.mini.colocar(QPoint(x + 133, y + 15))
+            else:
+                self.mini.colocar(None)
         self.mini.abrir.connect(self.abrir)
         self.mini.cambiado.connect(self._recordar_mini)
 
     def _recordar_mini(self) -> None:
         mini, guardar = self.mini, self.control.guardar_preferencia
         guardar("mini_punto", str(int(mini.plegado)))
-        guardar("mini_lugar", f"{mini.centro.x()},{mini.centro.y()},{int(mini.a_la_izquierda)}")
+        sitio = f"{mini.centro.x()},{mini.centro.y()}"
+        if isinstance(mini, MiniDibujo):
+            guardar("mini_lugar_dibujo", sitio)
+        else:
+            guardar("mini_lugar", f"{sitio},{int(mini.a_la_izquierda)}")
+
+    def _cambiar_mini(self) -> None:
+        self.mini.hide()
+        self.mini.deleteLater()
+        self._crear_mini()
+
+    def _sacar_dibujo(self) -> int:
+        dibujo, mazo = sacar(self.control.preferencia("mini_mazo"))
+        self.control.guardar_preferencia("mini_mazo", mazo)
+        return dibujo
 
     def _reloj_a_la_vista(self) -> bool:
         if self.isMinimized() or not self.isVisible():
@@ -285,9 +316,11 @@ class Ventana(QMainWindow):
         self.bandeja.setToolTip(resumen if estudiando else NOMBRE)
 
         motor = self.control.motor
-        parte = motor.parte(self.control.ahora()) if estudiando else 0.0
-        extra = estudiando and motor.estado is Estado.EXTRA
-        self.mini.poner(marcha.rotulo, tiempo, negro, parte, sin_fin=extra)
+        parte, bloque = 0.0, 0
+        if estudiando:
+            parte = motor.parte(self.control.ahora(), self.mini.desde_lo_hecho)
+            bloque = motor.bloque
+        self.mini.poner(marcha.rotulo, tiempo, negro, parte, estado is Estado.EXTRA, bloque)
         hace_falta = estudiando and self.accion_mini.isChecked() and not self._reloj_a_la_vista()
         self.mini.setVisible(hace_falta)
 
