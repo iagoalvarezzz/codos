@@ -25,7 +25,8 @@ from PySide6.QtWidgets import QWidget
 from concentracion.control import MINI
 from concentracion.sistema import avisar_a_la_abierta, windows
 from concentracion.sistema.windows import SistemaWindows, kernel32, user32
-from concentracion.ui.mini import MARCO
+from concentracion.ui.estilo import TINTA
+from concentracion.ui.mini import MARCO, MiniDibujo
 from concentracion.ui.ventana import Ventana
 
 TECLA_ARRIBA = 0x0002
@@ -203,6 +204,11 @@ def es_de(ventana, x, y):
     return QWidget.find(encima) is ventana
 
 
+def asentado(mini):
+    """Si ha dejado de estirarse. La espiral no se estira."""
+    return not (isinstance(mini, MiniDibujo) and mini._goma.isActive())
+
+
 # Qué lleva puesto y, desde el centro de la figura, qué es del contador y qué de lo de debajo.
 CON_RELOJ = MARCO // 2 + 12
 FORMAS = [
@@ -244,6 +250,7 @@ def test_el_mini_con_el_raton_de_verdad(
         user32.SetCursorPos(x + (400 - x) * paso // 10, y + (300 - y) * paso // 10)
         qtbot.wait(20)
     boton(qtbot, RATON_SUBE)
+    qtbot.waitUntil(lambda: asentado(mini))
     x, y = centro()
     assert abs(x - 400) < 5 and abs(y - 300) < 5
     assert not v.isVisible()  # moverlo no es pulsarlo
@@ -251,4 +258,53 @@ def test_el_mini_con_el_raton_de_verdad(
     assert [es_de(mini, x + a, y + b) for a, b in de_debajo] == [False] * len(de_debajo)
     a, b = suyo[-1]
     clic(qtbot, x + a, y + b)
+    qtbot.waitUntil(lambda: v.isVisible() and not mini.isVisible())
+
+
+def test_se_engancha_a_la_esquina_con_el_raton_de_verdad(banco, sistema, qtbot, otro_programa):
+    v = Ventana(banco.control, sistema=sistema, edge=banco.edge)
+    qtbot.addWidget(v, before_close_func=lambda _: banco.soltar())
+    banco.ventana.hide()
+    v.show()
+    v.empezar("Física", "")
+    otro_programa(0, 0, 500, 500)
+    v.hide()
+    qtbot.waitUntil(v.mini.isVisible)
+    mini = v.mini
+    qtbot.waitUntil(lambda: es_de(mini, *mini.centro.toTuple()))
+    pantalla = QGuiApplication.primaryScreen()
+    zona = pantalla.availableGeometry()
+    derecha, abajo = zona.x() + zona.width(), zona.y() + zona.height()
+
+    def llevar(x, y):
+        """Coge el dibujo por el centro y lo suelta con el centro en ese punto."""
+        a, b = mini.centro.toTuple()
+        user32.SetCursorPos(a, b)
+        boton(qtbot, RATON_BAJA)
+        for paso in range(1, 13):
+            user32.SetCursorPos(a + (x - a) * paso // 12, b + (y - b) * paso // 12)
+            qtbot.wait(15)
+        boton(qtbot, RATON_SUBE)
+        qtbot.waitUntil(lambda: asentado(mini))
+        qtbot.wait(100)
+
+    def color(x, y):
+        return pantalla.grabWindow(0, x, y, 1, 1).toImage().pixelColor(0, 0).name()
+
+    media = MARCO // 2
+    for (x, y), (dx, dy) in (
+        ((zona.x(), zona.y()), (1, 1)),
+        ((derecha - 1, abajo - 1), (-1, -1)),
+    ):
+        llevar(x + dx * (media + 22), y + dy * (media + 22))
+        assert not v.isVisible()
+        # Hasta el último píxel, y se abre un poco por los dos bordes.
+        for a, b in ((0, 0), (MARCO // 2, 0), (0, MARCO // 2), (MARCO + 4, 0), (0, MARCO + 4)):
+            assert color(x + dx * a, y + dy * b) == TINTA.lower()
+        # Lo transparente de alrededor no estorba.
+        assert not es_de(mini, x + dx * (MARCO + 30), y + dy * 30)
+        assert not es_de(mini, x + dx * 30, y + dy * (MARCO + 30))
+    llevar(400, 300)
+    assert abs(mini.centro.x() - 400) < 5 and abs(mini.centro.y() - 300) < 5
+    clic(qtbot, *mini.centro.toTuple())
     qtbot.waitUntil(lambda: v.isVisible() and not mini.isVisible())

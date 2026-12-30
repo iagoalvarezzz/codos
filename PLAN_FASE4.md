@@ -115,6 +115,16 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 - **Sitio.** Quitar o poner el tiempo no mueve la figura, salvo que ya no quepa en la pantalla.
 - **Al actualizar.** Se empieza con el fondo y sin el tiempo, se tuviera plegado o no.
 
+**Se engancha a las esquinas (0.12.0).** Pegado a una esquina de la pantalla, el redondeo del cuadrado dejaba un hueco. Eligió la forma «líquida» en un borrador con tres.
+
+- **Forma.** La esquina que toca la pantalla se vuelve recta, las dos que tocan un borde se abren hacia él en una curva de 20 píxeles y la de dentro sigue redonda. Donde toca, pierde la línea. En un solo borde hace lo mismo con sus dos esquinas.
+- **Movimiento.** Se estira desde 64 píxeles, se pega a menos de 30 y se suelta a más de 74. Entre medias cede como una goma. Las cuentas están en `ui/enganche.py`, sin Qt.
+- **Abajo** se engancha a la barra de tareas, para no taparla. Si cambia la resolución o la barra, sigue en su esquina.
+- **Con las cuatro esquinas** en vez del fondo también se engancha, y la que toca se vuelve recta. No hay fondo que fundir con el borde.
+- **La espiral** no cambia: es redonda y no tiene esquinas que rellenar.
+- **De fábrica** sale ya enganchado abajo a la derecha. Quien lo tuviera a menos de 30 píxeles de un borde lo verá enganchado al actualizar.
+- **La ventana** mide 80 píxeles más por cada lado para poder deformarse. Esa parte es transparente y deja pasar los clics.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.
