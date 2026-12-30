@@ -93,6 +93,8 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Cierre del puente de Edge (0.9.0).** Al acabar podía fallar porque el hilo que lee de Edge seguía dentro de Qt mientras se desmontaba: 15 de 1.200 veces en Linux. Ahora termina sin desmontar nada, y ninguna de 1.200.
 
+**Mini contador anclado al punto (0.9.2).** Antes se guardaba la esquina del contador entero. Cerca de un borde el contador no cabía, se corría hacia dentro y arrastraba el punto: hasta 118 píxeles desde el borde izquierdo y 36 desde el de abajo. Ahora lo que se guarda es el centro del punto, que forma parte del contador, y las cifras se despliegan hacia el lado donde caben. La ventana mide siempre lo mismo y lo que sobra es transparente, así que plegar y desplegar no la mueve. El punto se puede dejar a 12 píxeles del borde como mínimo, lo que necesita para desplegarse ahí. Además se llena según avanza el bloque o el descanso, para que plegado también diga algo. Quien ya tenía un sitio guardado lo conserva.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

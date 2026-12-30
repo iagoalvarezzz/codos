@@ -5,7 +5,7 @@ from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QFont, QFontMetricsF, QPainterPath
 
 from concentracion.ui.estilo import AMARILLO, cargar_fuentes, hoja, texto, titular
-from concentracion.ui.mini import Mini
+from concentracion.ui.mini import CENTRO, PUNTO, Mini
 from concentracion.ui.piezas import Cifra, CifraEscrita
 
 TIEMPOS = ("Libre", "5 min", "47 min", "3 h", "4 h", "4 h 47 min", "00:38", "59:59", "1:04:00")
@@ -56,15 +56,20 @@ def test_las_cifras_grandes_salen_enteras(qtbot, clase, maximo, contenido):
     assert dibujado.height() >= entero.height() - 0.1
 
 
+@pytest.mark.parametrize("a_la_izquierda", [True, False])
+@pytest.mark.parametrize("tiempo", ["18:20", "1:04:30"])
 @pytest.mark.parametrize("rotulo", ["Siguiente bloque", "Tiempo extra", "Bloque 12"])
-def test_el_rotulo_del_mini_no_llega_al_signo_de_minimizar(qtbot, rotulo):
+def test_el_texto_del_mini_no_toca_el_punto_ni_se_sale(qtbot, rotulo, tiempo, a_la_izquierda):
     mini = Mini(None)
     qtbot.addWidget(mini)
-    mini.poner(rotulo, "18:20", negro=True)
+    mini.poner(rotulo, tiempo, negro=True, avance=0.0)
+    mini.a_la_izquierda = a_la_izquierda
     imagen = mini.grab().toImage()
+    # Entre el punto y el extremo redondo, que a esa altura entra hasta 12 píxeles.
+    entre = range(12, CENTRO.x() - PUNTO) if a_la_izquierda else range(CENTRO.x() + PUNTO, 284)
+    alto = range(8, 48)
     amarillo = [
-        x
-        for x in range(12, 124)
-        if any(imagen.pixelColor(x, y).name().upper() == AMARILLO for y in range(8, 24))
+        x for x in entre if any(imagen.pixelColor(x, y).name().upper() == AMARILLO for y in alto)
     ]
-    assert amarillo and max(amarillo) < 120
+    assert amarillo
+    assert min(amarillo) - entre.start >= 6 and entre.stop - 1 - max(amarillo) >= 6

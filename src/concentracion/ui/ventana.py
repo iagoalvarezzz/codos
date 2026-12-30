@@ -229,15 +229,22 @@ class Ventana(QMainWindow):
 
     def _crear_mini(self) -> None:
         self.mini = Mini(self.menu, self.control.preferencia("mini_punto") == "1")
-        x, _, y = self.control.preferencia("mini_sitio").partition(",")
-        self.mini.colocar(QPoint(int(x), int(y)) if y else None)
+        if lugar := self.control.preferencia("mini_lugar"):
+            x, y, a_la_izquierda = map(int, lugar.split(","))
+            self.mini.colocar(QPoint(x, y), bool(a_la_izquierda))
+        elif sitio := self.control.preferencia("mini_sitio"):
+            # Hasta la 0.9.1 se guardaba la esquina del contador, y el punto iba a su derecha.
+            x, y = map(int, sitio.split(","))
+            self.mini.colocar(QPoint(x + 133, y + 15))
+        else:
+            self.mini.colocar(None)
         self.mini.abrir.connect(self.abrir)
-        self.mini.movido.connect(
-            lambda p: self.control.guardar_preferencia("mini_sitio", f"{p.x()},{p.y()}")
-        )
-        self.mini.minimizado.connect(
-            lambda si: self.control.guardar_preferencia("mini_punto", "1" if si else "0")
-        )
+        self.mini.cambiado.connect(self._recordar_mini)
+
+    def _recordar_mini(self) -> None:
+        mini, guardar = self.mini, self.control.guardar_preferencia
+        guardar("mini_punto", str(int(mini.plegado)))
+        guardar("mini_lugar", f"{mini.centro.x()},{mini.centro.y()},{int(mini.a_la_izquierda)}")
 
     def _reloj_a_la_vista(self) -> bool:
         if self.isMinimized() or not self.isVisible():
@@ -277,7 +284,8 @@ class Ventana(QMainWindow):
         resumen = f"{self.control.asignatura}: {marcha.rotulo.lower()}, {tiempo}"
         self.bandeja.setToolTip(resumen if estudiando else NOMBRE)
 
-        self.mini.poner(marcha.rotulo, tiempo, negro)
+        avance = self.control.motor.avance(self.control.ahora()) if estudiando else 0.0
+        self.mini.poner(marcha.rotulo, tiempo, negro, avance)
         hace_falta = estudiando and self.accion_mini.isChecked() and not self._reloj_a_la_vista()
         self.mini.setVisible(hace_falta)
 
