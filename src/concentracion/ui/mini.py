@@ -21,10 +21,10 @@ from .estilo import AMARILLO, TINTA, titular
 
 MARGEN = 20
 # Radio de la espiral cuando está completa y, desplegado, del extremo redondo que la rodea.
-PUNTO = 20
-AGARRE = 14  # lo que se puede pulsar aunque la espiral sea aún más pequeña
-EXTREMO = 28
-ANCHO = 176
+PUNTO = 29
+AGARRE = 19  # lo que se puede pulsar aunque la espiral esté empezando
+EXTREMO = 34
+ANCHO = 192
 DESPLEGAR_MS = 180
 # Cada cuánto se pinta la espiral: en el tiempo extra avanza sin parar; antes, solo late.
 DEPRISA_MS, DESPACIO_MS = 40, 100
@@ -32,7 +32,7 @@ DEPRISA_MS, DESPACIO_MS = 40, 100
 # desplegar no lo mueve ni un píxel. Lo transparente deja pasar el ratón a lo de debajo.
 CENTRO = QPoint(ANCHO - EXTREMO, EXTREMO)
 VENTANA = QSize(2 * CENTRO.x(), 2 * CENTRO.y())
-ZONA_ESPIRAL = QRect(CENTRO.x() - 22, CENTRO.y() - 22, 44, 44)
+ZONA_ESPIRAL = QRect(CENTRO.x() - 31, CENTRO.y() - 31, 62, 62)
 
 
 class Mini(QWidget):
@@ -243,8 +243,8 @@ class Mini(QWidget):
         if self._encima:
             pintor.setPen(Qt.PenStyle.NoPen)
             pintor.setBrush(QColor(tinta))
-            pintor.drawEllipse(CENTRO, PUNTO - 2, PUNTO - 2)
-            pintor.fillRect(QRectF(CENTRO.x() - 6, CENTRO.y() - 1.5, 12, 3), QColor(fondo))
+            pintor.drawEllipse(CENTRO, PUNTO - 5, PUNTO - 5)
+            pintor.fillRect(QRectF(CENTRO.x() - 7, CENTRO.y() - 1.5, 14, 3), QColor(fondo))
         else:
             self.espiral.pintar(pintor, QPointF(CENTRO), fondo, tinta)
 
@@ -268,8 +268,8 @@ class Mini(QWidget):
         pintor.setPen(QColor(tinta))
         x = 20 if self.a_la_izquierda else CENTRO.x() + PUNTO + 6
         ancho = CENTRO.x() - PUNTO - 26
-        self._escribir(pintor, QRect(x, 9, ancho, 12), self._rotulo, 9, 104)
-        self._escribir(pintor, QRect(x - 1, 20, ancho + 2, 28), self._tiempo, 27, 100)
+        self._escribir(pintor, QRect(x, EXTREMO - 20, ancho, 12), self._rotulo, 9, 104)
+        self._escribir(pintor, QRect(x - 1, EXTREMO - 9, ancho + 2, 28), self._tiempo, 28, 100)
         pintor.restore()
 
     @staticmethod

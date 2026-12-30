@@ -66,8 +66,9 @@ def test_el_texto_del_mini_no_toca_el_punto_ni_se_sale(qtbot, rotulo, tiempo, a_
     mini.a_la_izquierda = a_la_izquierda
     imagen = mini.grab().toImage()
     # Entre el punto y el extremo redondo, que a esa altura entra hasta 12 píxeles.
-    entre = range(12, CENTRO.x() - PUNTO) if a_la_izquierda else range(CENTRO.x() + PUNTO, 284)
-    alto = range(8, 48)
+    fin = mini.width() - 12
+    entre = range(12, CENTRO.x() - PUNTO) if a_la_izquierda else range(CENTRO.x() + PUNTO, fin)
+    alto = range(CENTRO.y() - 20, CENTRO.y() + 20)
     amarillo = [
         x for x in entre if any(imagen.pixelColor(x, y).name().upper() == AMARILLO for y in alto)
     ]
