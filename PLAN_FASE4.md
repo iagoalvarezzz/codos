@@ -125,6 +125,8 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 - **De fábrica** sale ya enganchado abajo a la derecha. Quien lo tuviera a menos de 30 píxeles de un borde lo verá enganchado al actualizar.
 - **La ventana** mide 80 píxeles más por cada lado para poder deformarse. Esa parte es transparente y deja pasar los clics.
 
+**Quitar y poner el mini contador, en los ajustes (0.12.1).** Se quitaba con el botón derecho en el propio mini y, al desaparecer, no había forma evidente de recuperarlo: solo quedaba el menú del icono junto al reloj. Ahora la línea **Mini contador** de **Más ajustes** pasa por dibujo aleatorio, espiral y no mostrar, y la opción ya no está en ningún menú. A cambio, no se puede quitar a mitad de una sesión. Quien lo quitó antes de actualizar lo ve en **No mostrar**.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

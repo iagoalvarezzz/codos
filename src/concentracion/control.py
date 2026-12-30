@@ -96,6 +96,20 @@ class Control:
         self._almacen.quitar_perfil(self._perfil)
         self.elegir_perfil()
 
+    @property
+    def figura_mini(self) -> str:
+        """La que lleva el mini contador: «dibujo», «espiral» o ninguna si no se quiere ver."""
+        if self.preferencia("mini", "1") == "0":
+            return ""
+        return "dibujo" if self.del_mini("mini_dibujo") else "espiral"
+
+    def cambiar_figura_mini(self) -> None:
+        """La siguiente: dibujo, espiral y ninguna."""
+        figura = self.figura_mini
+        self.guardar_preferencia("mini", "0" if figura == "espiral" else "1")
+        if figura != "espiral":
+            self.guardar_preferencia("mini_dibujo", "0" if figura else "1")
+
     def del_mini(self, clave: str) -> bool:
         return self.preferencia(clave, "1" if MINI[clave] else "0") == "1"
 

@@ -222,16 +222,12 @@ class Ventana(QMainWindow):
         self.accion_principal: QAction = self.menu.addAction("", self.marcha.hacer_principal)
         self.menu.addAction("Nota rápida", self.nota.abrir)
         self.menu.addSeparator()
-        self.accion_mini: QAction = self.menu.addAction("Mini contador")
-        self.accion_mini.setCheckable(True)
-        self.accion_mini.setChecked(self.control.preferencia("mini", "1") == "1")
-        self.accion_mini.toggled.connect(self._alternar_mini)
-        self.menu.addSeparator()
         self.menu.addAction("Salir", self._pedir_salir)
 
     def _crear_mini(self) -> None:
         """Como se haya elegido en los ajustes, en su último sitio."""
         preferencia, elegido = self.control.preferencia, self.control.del_mini
+        self._con_mini = bool(self.control.figura_mini)
         lugar = preferencia("mini_lugar")
         relleno, reloj = elegido("mini_relleno"), elegido("mini_reloj")
         if elegido("mini_dibujo"):
@@ -293,10 +289,6 @@ class Ventana(QMainWindow):
         ]
         return not self.sistema.tapada(int(self.winId()), puntos)
 
-    def _alternar_mini(self, activo: bool) -> None:
-        self.control.guardar_preferencia("mini", "1" if activo else "0")
-        self._sincronizar()
-
     def _pulsar_bandeja(self, motivo: QSystemTrayIcon.ActivationReason) -> None:
         if motivo == QSystemTrayIcon.ActivationReason.Trigger:
             self.abrir()
@@ -320,7 +312,7 @@ class Ventana(QMainWindow):
             parte = motor.parte(self.control.ahora(), self.mini.desde_lo_hecho)
             bloque = motor.bloque
         self.mini.poner(marcha.rotulo, tiempo, negro, parte, estado is Estado.EXTRA, bloque)
-        hace_falta = estudiando and self.accion_mini.isChecked() and not self._reloj_a_la_vista()
+        hace_falta = estudiando and self._con_mini and not self._reloj_a_la_vista()
         self.mini.setVisible(hace_falta)
 
         if estado is Estado.EXTRA:

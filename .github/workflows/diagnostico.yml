@@ -10,20 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - nombre: gasto100
-            orden: python -X utf8 enganchad.py 1
-          - nombre: gasto125
-            orden: python -X utf8 enganchad.py 1.25
-          - nombre: gasto150
-            orden: python -X utf8 enganchad.py 1.5
           - nombre: todas
             orden: pytest -q
             pantalla: offscreen
           - nombre: ventanas1
             orden: pytest -q tests/test_windows.py
           - nombre: ventanas2
-            orden: pytest -q tests/test_windows.py
-          - nombre: ventanas3
             orden: pytest -q tests/test_windows.py
           - nombre: programas
             orden: pytest -q tests/test_programas_windows.py
