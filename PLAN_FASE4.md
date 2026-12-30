@@ -95,6 +95,8 @@ La prueba de la fase 3 que vigila los procesos de Windows falló una vez sin que
 
 **Mini contador anclado al punto (0.9.2).** Antes se guardaba la esquina del contador entero. Cerca de un borde el contador no cabía, se corría hacia dentro y arrastraba el punto: hasta 118 píxeles desde el borde izquierdo y 36 desde el de abajo. Ahora lo que se guarda es el centro del punto, que forma parte del contador, y las cifras se despliegan hacia el lado donde caben. La ventana mide siempre lo mismo y lo que sobra es transparente, así que plegar y desplegar no la mueve. El punto se puede dejar a 12 píxeles del borde como mínimo, lo que necesita para desplegarse ahí. Además se llena según avanza el bloque o el descanso, para que plegado también diga algo. Quien ya tenía un sitio guardado lo conserva.
 
+**Espiral del mini contador (0.9.3).** Sustituye al círculo que se llenaba. Crece con el bloque, del tamaño de un punto al completo, y con eso se calcula a ojo lo que falta. En el tiempo extra la punta sigue avanzando, una vuelta cada 12 segundos, y las vueltas viejas se apagan al hundirse en el centro. Cada vuelta mide 1,85 veces la anterior, así que girarla equivale a alejarse de ella y nunca se queda sin sitio. En el descanso se deshace. No lleva círculo de fondo, solo un contorno pegado, para que al empezar no haya un hueco vacío. El signo − sale al pasar el ratón por encima. Solo se pinta mientras se ve.
+
 ## 7. Qué queda
 
 La especificación deja cuatro ideas para más adelante: bloquear partes de una web, como YouTube Shorts; crear sesiones desde Google Calendar; poner música al empezar, y una aplicación para el móvil. Ninguna está empezada.

@@ -156,14 +156,15 @@ class Motor:
             return self._transcurrido(ahora)
         return CERO
 
-    def avance(self, ahora: Instante) -> float:
-        """Parte cumplida del bloque o del descanso, de 0 a 1. Con 1, toca cambiar."""
+    def parte(self, ahora: Instante) -> float:
+        """Lo que se lleva de bloque o lo que queda de descanso, de 0 a 1."""
         estado = self._antes_de_pausa if self.estado is Estado.PAUSA else self.estado
         if estado is Estado.BLOQUE:
             return min(self._llevado(TipoTramo.BLOQUE, ahora) / self.duracion_bloque, 1.0)
         if estado is Estado.DESCANSO:
-            return min(self._llevado(TipoTramo.DESCANSO, ahora) / self.duracion_descanso, 1.0)
-        return 1.0
+            llevado = self._llevado(TipoTramo.DESCANSO, ahora)
+            return max(1 - llevado / self.duracion_descanso, 0.0)
+        return 1.0 if estado is Estado.EXTRA else 0.0
 
     def proyeccion(self, ahora: Instante) -> list[Paso]:
         """Pasos que faltan para el objetivo si se descansa cuando toca."""

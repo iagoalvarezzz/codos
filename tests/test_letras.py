@@ -62,7 +62,7 @@ def test_las_cifras_grandes_salen_enteras(qtbot, clase, maximo, contenido):
 def test_el_texto_del_mini_no_toca_el_punto_ni_se_sale(qtbot, rotulo, tiempo, a_la_izquierda):
     mini = Mini(None)
     qtbot.addWidget(mini)
-    mini.poner(rotulo, tiempo, negro=True, avance=0.0)
+    mini.poner(rotulo, tiempo, negro=True, parte=1.0)
     mini.a_la_izquierda = a_la_izquierda
     imagen = mini.grab().toImage()
     # Entre el punto y el extremo redondo, que a esa altura entra hasta 12 píxeles.
